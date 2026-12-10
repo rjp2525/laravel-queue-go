@@ -2,9 +2,15 @@ package phpserialize
 
 import "strconv"
 
+// Object is a PHP object. Properties is keyed by the bare property name.
+// Decode remembers which properties were private or protected, so Encode
+// writes them back the way PHP serialized them.
 type Object struct {
 	ClassName  string
 	Properties map[string]any
+
+	// mangled maps a bare name to PHP's "\0Class\0name" or "\0*\0name".
+	mangled map[string]string
 }
 
 type Array struct {

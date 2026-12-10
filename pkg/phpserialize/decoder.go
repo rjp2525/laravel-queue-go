@@ -277,6 +277,12 @@ func (d *decoder) readObject(slot int) (any, error) {
 			return nil, fmt.Errorf("reading property value for '%s': %w", cleanKey, err)
 		}
 		obj.Properties[cleanKey] = val
+		if cleanKey != rawKey {
+			if obj.mangled == nil {
+				obj.mangled = map[string]string{}
+			}
+			obj.mangled[cleanKey] = rawKey
+		}
 	}
 
 	if !d.expect("}") {

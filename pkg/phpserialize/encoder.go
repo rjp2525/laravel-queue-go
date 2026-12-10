@@ -1,6 +1,7 @@
 package phpserialize
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"math"
@@ -220,8 +221,11 @@ func encodeObject(b *strings.Builder, obj *Object) error {
 	b.WriteString("\":")
 	b.WriteString(strconv.Itoa(len(obj.Properties)))
 	b.WriteString(":{")
-	if err := encodeSortedProperties(b, obj.Properties); err != nil {
-		return err
+	for _, k := range slices.Sorted(maps.Keys(obj.Properties)) {
+		encodeString(b, cmp.Or(obj.mangled[k], k))
+		if err := encodeValue(b, obj.Properties[k]); err != nil {
+			return err
+		}
 	}
 	b.WriteByte('}')
 	return nil
