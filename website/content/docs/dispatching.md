@@ -99,6 +99,16 @@ d := queue.NewDispatcher(driver, queue.ForLaravel(queue.Laravel11))
 
 Or set `LaravelVersion` once on the driver and every dispatcher follows. Details are in [Laravel versions](/docs/laravel-versions/).
 
+## Encrypted jobs
+
+To dispatch a job the way Laravel does for `ShouldBeEncrypted`, give the dispatcher an encrypter built from your `APP_KEY`. See [workers](/docs/workers/#encrypted-jobs) for building one.
+
+```go
+d := queue.NewDispatcher(driver, queue.WithEncrypter(enc))
+```
+
+Every command that dispatcher writes is encrypted. Keep a second dispatcher for jobs that don't need it.
+
 ## Go to Go
 
 If both ends are Go, there's no reason to go through PHP serialization. The JSON format stores the command as a plain JSON object:

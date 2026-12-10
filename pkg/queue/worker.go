@@ -268,7 +268,7 @@ func (w *Worker) runConcurrent(ctx, fetchCtx context.Context) error {
 func (w *Worker) process(ctx context.Context, raw *RawJob) {
 	start := time.Now()
 
-	job, err := ParseJob(ctx, raw, w.driver)
+	job, err := parseJob(ctx, raw, w.driver, w.options.Encrypter)
 	if err != nil {
 		w.failUnparseable(context.WithoutCancel(ctx), raw, err)
 		return

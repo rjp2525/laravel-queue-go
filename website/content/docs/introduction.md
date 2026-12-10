@@ -46,6 +46,6 @@ Being upfront saves you an afternoon:
 
 - **Redis only.** The `database`, `sqs` and `beanstalkd` queue drivers are not supported.
 - **It doesn't run your PHP.** A Go handler gets the job's *data*. The `handle()` method, the service container and your Eloquent models stay in PHP. You write the Go version of the work.
-- **No encrypted jobs or closures.** `ShouldBeEncrypted` payloads and queued closures can't be read from Go.
+- **No queued closures.** A closure is PHP code. Go can't run it.
 
 The full list is on the [limitations](/docs/limitations/) page. If none of that is a dealbreaker, [install it](/docs/installation/) and have a job running in a few minutes.

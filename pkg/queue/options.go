@@ -61,6 +61,10 @@ type WorkerOptions struct {
 	// Backoff is the retry delay for jobs whose payload has no backoff, like
 	// "queue:work --backoff".
 	Backoff time.Duration
+
+	// Encrypter decrypts the commands of jobs that implement Laravel's
+	// ShouldBeEncrypted. Without it those jobs reach handlers with no data.
+	Encrypter *Encrypter
 }
 
 type DispatchOptions struct {

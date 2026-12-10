@@ -108,4 +108,4 @@ Decoding only builds data. Unlike `unserialize()` in PHP, it never instantiates 
 
 - **`Serializable` objects** (the old `C:` format) decode to an `Object` with the right class name and no properties. Their contents are opaque.
 - **Closures.** A queued closure is a signed, serialized PHP function. There is nothing to run in Go.
-- **Encrypted commands.** Jobs that implement `ShouldBeEncrypted` carry ciphertext, not a serialized object.
+- **Encrypted commands** on their own. Jobs that implement `ShouldBeEncrypted` carry ciphertext. Give the worker your app key and it decrypts them first. See [encrypted jobs](/docs/workers/#encrypted-jobs).

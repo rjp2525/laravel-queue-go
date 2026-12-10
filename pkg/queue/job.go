@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/rjp2525/laravel-queue-go/v2/pkg/middleware"
@@ -32,12 +33,26 @@ type Job struct {
 // already includes the current run (1 on the first run), like Laravel's
 // Job::attempts().
 func ParseJob(ctx context.Context, raw *RawJob, driver Driver) (*Job, error) {
+	return parseJob(ctx, raw, driver, nil)
+}
+
+// parseJob is ParseJob that also decrypts ShouldBeEncrypted commands when enc
+// is set. Like Laravel, a command that is not a serialized object is taken to
+// be encrypted.
+func parseJob(ctx context.Context, raw *RawJob, driver Driver, enc *Encrypter) (*Job, error) {
 	var payload LaravelPayload
 	if err := json.Unmarshal([]byte(raw.reserved()), &payload); err != nil {
 		return nil, fmt.Errorf("parse job payload: %w", err)
 	}
 
-	data, format := decodeCommand(payload.Data.Command)
+	command := payload.Data.Command
+	if enc != nil && command != "" && !strings.HasPrefix(command, "O:") && command[0] != '{' {
+		var err error
+		if command, err = enc.decryptCommand(command); err != nil {
+			return nil, fmt.Errorf("decrypt job command: %w", err)
+		}
+	}
+	data, format := decodeCommand(command)
 
 	return &Job{
 		raw:     raw,

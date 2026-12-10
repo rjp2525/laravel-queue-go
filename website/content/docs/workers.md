@@ -50,6 +50,24 @@ queue.WorkerOptions{
 > [!WARNING]
 > `MaxTries` defaults to `0`, which means a job with no `$tries` is retried forever. Laravel's `queue:work` defaults to one attempt. Set `MaxTries: 1` if you want the Laravel behaviour. Set it to *something* in production.
 
+## Encrypted jobs
+
+Jobs that implement `ShouldBeEncrypted` reach Redis encrypted with your `APP_KEY`. Hand the worker the same key and cipher and it decrypts them before your handler sees the job:
+
+```go
+cfg := config.FromEnv()
+enc, err := queue.NewEncrypter(cfg.AppKey, "AES-256-CBC", cfg.AppPreviousKeys...)
+if err != nil {
+    log.Fatal(err)
+}
+
+worker := mgr.Worker(queue.WorkerOptions{Queue: "default", Encrypter: enc})
+```
+
+The cipher is whatever `config('app.cipher')` says in your app. That's `AES-256-CBC` unless someone changed it. Old keys from `APP_PREVIOUS_KEYS` are tried after the current one, so rotating the key doesn't strand queued jobs.
+
+Without an encrypter the handler still runs but gets no data. With one, a job that no key can decrypt is failed and kept in `failed_jobs`, which is what Laravel does too.
+
 ## Concurrency
 
 With `Concurrency: 8` the worker runs up to eight handlers at once, each in its own goroutine. It only reserves a job when a slot is free, so a worker never holds more jobs than it can run. Handlers must be safe to run concurrently with each other.
