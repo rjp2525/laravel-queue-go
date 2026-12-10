@@ -1,6 +1,6 @@
 # Interop runs
 
-This is how I check that jobs survive the trip between every runtime that can share a Laravel queue on Redis. Each runtime dispatches the same set of jobs, every other runtime works them, and what the handlers saw has to match `expected/` exactly.
+This is how I check that jobs survive the trip between every runtime that can share a Laravel queue on Redis. Each runtime dispatches the same set of jobs, every other runtime works them. What the handlers saw has to match `expected/` exactly.
 
 PHP payloads go between Laravel PHP, laravel-queue-go and [laravel-queue](https://github.com/rjp2525/laravel-queue-rs) for Rust. The jobs cover scalars, nested arrays (re-serialized and compared byte for byte), private and protected properties, enums, `SerializesModels`, `ShouldBeEncrypted`, a retry, a delay and a chain.
 
