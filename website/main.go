@@ -46,7 +46,7 @@ var nav = []section{
 	{"getting-started", []string{"introduction", "installation", "quick-start"}},
 	{"consuming", []string{"workers", "handlers", "retries", "middleware", "events"}},
 	{"dispatching", []string{"dispatching", "chains"}},
-	{"laravel", []string{"laravel-versions", "failed-jobs", "batches"}},
+	{"laravel", []string{"laravel-versions", "failed-jobs", "batches", "laravel-go-rust"}},
 	{"operations", []string{"configuration", "lqworker", "going-to-production"}},
 	{"reference", []string{"how-it-works", "php-serialization", "limitations", "upgrading"}},
 }

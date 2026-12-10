@@ -1,0 +1,111 @@
+---
+title: Laravel Go and Rust
+description: Dispatch jobs to and run jobs from Laravel Go and Laravel Rust apps with pkg/nativequeue.
+---
+
+Laravel Go (`go.laravel.com`) and Laravel Rust (`laravel-rust`) have their own queues. They don't use the PHP format, so `pkg/queue` can't read them. Both frameworks share one Redis format. `pkg/nativequeue` speaks it.
+
+## Dispatching
+
+```go
+import "github.com/rjp2525/laravel-queue-go/v2/pkg/nativequeue"
+
+client := redis.NewClient(&redis.Options{Addr: "127.0.0.1:6379", ContextTimeoutEnabled: true})
+q := nativequeue.New(client, 5*time.Second)
+
+id, err := q.Dispatch(ctx, "default", "app/jobs.SendEmail", map[string]any{"to": "a@b.c"}, 0)
+```
+
+The last argument is a delay. Pass `0` to run it now. `DispatchBulk` queues many jobs in one round trip:
+
+```go
+ids, err := q.DispatchBulk(ctx, "default", []nativequeue.Pending{
+    {Name: "app/jobs.SendEmail", Data: map[string]any{"to": "a@b.c"}},
+    {Name: "app/jobs.SendEmail", Data: map[string]any{"to": "d@e.f"}},
+})
+```
+
+### Job names
+
+The name is how the app finds the job type. Laravel Go defaults to the package path and type, like `app/jobs.SendEmail`. Laravel Rust defaults to the module path and type, like `app::jobs::SendEmail`. Both let a job pick its own name (`JobName()` in Go). I'd set one on any job another process dispatches. Renaming a type then can't strand queued jobs.
+
+### Data
+
+`Data` is encoded with `encoding/json` and decoded into the job's struct on the other side. Laravel Go's `encoding/json/v2` matches field names exactly, and Rust's serde uses the field name too. Give the job's fields explicit `json` tags (or `#[serde(rename)]`) and send the same keys.
+
+## Running jobs
+
+```go
+w := nativequeue.NewWorker(q, nativequeue.WorkerOptions{
+    Queues:  []string{"high", "default"},
+    Tries:   3,
+    Backoff: []time.Duration{10 * time.Second, time.Minute},
+    Failed: func(ctx context.Context, job *nativequeue.Job, err error) {
+        slog.Error("job failed", "job", job.Name, "id", job.ID, "error", err)
+    },
+})
+w.Register("app/jobs.SendEmail", func(ctx context.Context, job *nativequeue.Job) error {
+    var data struct{ To string `json:"to"` }
+    if err := json.Unmarshal(job.Data, &data); err != nil {
+        return err
+    }
+    return send(ctx, data.To)
+})
+err := w.Run(ctx)
+```
+
+The worker follows the frameworks' rules:
+
+- `Tries` counts every attempt. Zero means one.
+- A failed attempt is released after `Backoff[attempt-1]`. The last entry repeats. No backoff retries at once.
+- The last failure deletes the job and calls `Failed`. So does a job with no handler or one that can't be read.
+- A job reserved again after its tries ran out (its worker died mid-job) fails without running.
+- A panic fails the attempt with a `*queue.PanicError`.
+- The lease is 60 seconds and the worker renews it every 15 while the handler runs.
+
+`Run` handles one job at a time until `ctx` is canceled. A job that's running finishes and is settled first. Run more workers for more throughput.
+
+### Without the worker
+
+`Reserve`, `Renew`, `Delete` and `Release` are there if you want your own loop:
+
+```go
+job, err := q.Reserve(ctx, "default")
+if job == nil {
+    return err // nothing to do or Redis failed
+}
+// ... renew at least once a minute while it runs
+_, err = job.Delete(ctx)
+```
+
+When a payload can't be read, `Reserve` returns the job with the error so you can delete it.
+
+## What's in the format
+
+A job is JSON:
+
+```json
+{"version":1,"id":"0192f8a4-6c1e-7d3a-9b2c-1a2b3c4d5e6f","job":"app/jobs.SendEmail","data":{"to":"a@b.c"},"dispatched_at":1765400000}
+```
+
+The `id` is a UUIDv7. Laravel Rust rejects anything else. `dispatched_at` is in seconds. The keys have no prefix:
+
+| Key | Type | Holds |
+| --- | --- | --- |
+| `queues:{name}` | list | available job IDs |
+| `queues:{name}:delayed` | sorted set | delayed jobs, scored by due time in unix ms |
+| `queues:{name}:reserved` | sorted set | reserved jobs, scored by lease expiry in unix ms |
+| `queues:{name}:payloads` | hash | job ID to payload |
+| `queues:{name}:attempts` | hash | job ID to attempt count |
+| `queues:{name}:notify` | list | a token per available job that blocked workers wait on |
+
+The Lua scripts match the frameworks', so a Go worker from this package, a Laravel Go worker and a Laravel Rust worker can share a queue.
+
+## Limits
+
+- The frameworks also write `context`, `hidden_context`, `trace`, `chain` and `batch`. This package doesn't read them, but `job.Payload` has them and a release never touches them. If a Laravel worker picks the job up later, the chain and context are still there.
+- A Go handler doesn't continue a chain or update a batch.
+- Failed jobs aren't written to the app's `failed_jobs` table. Use `Failed`.
+- `Tries` and `Backoff` are per worker, not per job. A job's own `JobOptions` aren't read. There's no per-job timeout either.
+- Laravel 13's PHP queue uses the same `queues:{name}` keys. Don't give a PHP queue and a Laravel Go or Rust queue the same name on the same database.
+- Laravel Go and Laravel Rust write chains differently. Go nests each link as `{"job": {...}}` and Rust writes it flat. A chain one framework dispatches can't be read by the other. Plain jobs work both ways.
