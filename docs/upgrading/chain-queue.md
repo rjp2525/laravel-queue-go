@@ -6,7 +6,7 @@
 
 Laravel's worker sends the next job in a chain to the first job's `chainQueue`. When that is empty it uses the connection's default queue. `DispatchWithOptions` never set it, so a chain dispatched to `podcasts` ran its first job on `podcasts` and every job after it on `default`. If no worker listened on `default`, the rest of the chain sat there forever.
 
-The dispatcher now does what `Bus::chain([...])->onQueue('podcasts')->dispatch()` does. It sets `chainQueue` on the first job, and sets `queue` too when the job doesn't have one.
+The dispatcher now does what `Bus::chain([...])->onQueue('podcasts')->dispatch()` does. It sets `chainQueue` on the first job. It also sets `queue` when the job doesn't have one.
 
 I found this with an end-to-end run against a fresh Laravel 13 app, where a Go dispatched chain on its own queue never finished.
 
