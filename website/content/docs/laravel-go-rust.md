@@ -31,7 +31,7 @@ The name is how the app finds the job type. Laravel Go defaults to the package p
 
 ### Data
 
-`Data` is encoded with `encoding/json` and decoded into the job's struct on the other side. Laravel Go's `encoding/json/v2` matches field names exactly, and Rust's serde uses the field name too. Give the job's fields explicit `json` tags (or `#[serde(rename)]`) and send the same keys.
+`Data` is encoded with `encoding/json` and decoded into the job's struct on the other side. Laravel Go's `encoding/json/v2` matches field names exactly. Rust's serde uses the field name too. Give the job's fields explicit `json` tags (or `#[serde(rename)]`) and send the same keys.
 
 ## Running jobs
 
