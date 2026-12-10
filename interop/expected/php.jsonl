@@ -1,0 +1,9 @@
+{"job":"simple","data":{"message":"hello","count":42,"flag":true,"missing":null}}
+{"job":"nested","data":{"payload":{"name":"Zo\u00eb \ud83d\ude00","nul":"a\u0000b","ints":[1,-2,9223372036854775807,-9223372036854775808],"floats":[0.1,1.0e+25,-0.0,1.0e-5,3.0,0.0001,1.0e+17,123.456],"bools":[true,false],"null":null,"5":"int key","10":"numeric string key","007":"zero-padded string key","deep":{"a":{"b":{"c":[1,2,3]}}},"empty":[],"sparse":{"3":"x","1":"y"}},"serialized":"a:12:{s:4:\"name\";s:9:\"Zo\u00eb \ud83d\ude00\";s:3:\"nul\";s:3:\"a\u0000b\";s:4:\"ints\";a:4:{i:0;i:1;i:1;i:-2;i:2;i:9223372036854775807;i:3;i:-9223372036854775808;}s:6:\"floats\";a:8:{i:0;d:0.1;i:1;d:1.0E+25;i:2;d:-0;i:3;d:1.0E-5;i:4;d:3;i:5;d:0.0001;i:6;d:1.0E+17;i:7;d:123.456;}s:5:\"bools\";a:2:{i:0;b:1;i:1;b:0;}s:4:\"null\";N;i:5;s:7:\"int key\";i:10;s:18:\"numeric string key\";s:3:\"007\";s:22:\"zero-padded string key\";s:4:\"deep\";a:1:{s:1:\"a\";a:1:{s:1:\"b\";a:1:{s:1:\"c\";a:3:{i:0;i:1;i:1;i:2;i:2;i:3;}}}}s:5:\"empty\";a:0:{}s:6:\"sparse\";a:2:{i:3;s:1:\"x\";i:1;s:1:\"y\";}}"}}
+{"job":"object","data":{"address":{"city":"Montr\u00e9al","country":"CA","lines":["1 Rue","Apt 2"]},"status":"archived","size":"Large","note":"from constructor","ratio":2.5}}
+{"job":"model","data":{"user":["App\\Models\\User",1],"users":["Illuminate\\Database\\Eloquent\\Collection",[2,3]]}}
+{"job":"encrypted","data":{"secret":"s3cr3t \u2713"}}
+{"job":"simple","data":{"message":"chain-1","count":1,"flag":true,"missing":null}}
+{"job":"flaky","data":{"key":"flaky-1","attempts":2}}
+{"job":"simple","data":{"message":"chain-2","count":2,"flag":true,"missing":null}}
+{"job":"simple","data":{"message":"delayed","count":7,"flag":false,"missing":null}}

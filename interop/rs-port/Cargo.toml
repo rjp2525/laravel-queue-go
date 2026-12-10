@@ -1,0 +1,10 @@
+[package]
+name = "rs-port-interop"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+laravel-queue = { path = "../../../laravel-queue-rs" }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }

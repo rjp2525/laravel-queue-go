@@ -1,0 +1,8 @@
+/php-app/
+/rust-app/
+/out/
+/go-php/gophp
+/go-native/gonative
+/lgo-app/lgoapp
+/rs-port/target/
+/rs-port/Cargo.lock
