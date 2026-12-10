@@ -1,6 +1,6 @@
 # phpserialize: encode like php-src
 
-**Breaking:** no API changes. `Encode` output changes for some floats and array keys, and it now returns an error for unsigned ints above `PHP_INT_MAX`.
+**Breaking:** no API changes. `Encode` output changes for some floats and array keys. It also returns an error for unsigned ints above `PHP_INT_MAX`.
 
 ## What changed
 
