@@ -147,7 +147,7 @@ func (d *Dispatcher) DispatchWithOptions(ctx context.Context, dopts DispatchOpti
 		if err != nil {
 			return fmt.Errorf("build chain: %w", err)
 		}
-		payload.Data.Command, err = d.injectChain(payload.Data.Command, chainPayloads)
+		payload.Data.Command, err = d.injectChain(payload.Data.Command, chainPayloads, queue)
 		if err != nil {
 			return fmt.Errorf("inject chain: %w", err)
 		}
@@ -228,7 +228,10 @@ func (d *Dispatcher) buildChainPayloads(chain []ChainedJob) ([]json.RawMessage, 
 	return commands, nil
 }
 
-func (d *Dispatcher) injectChain(command string, chain []json.RawMessage) (string, error) {
+// injectChain stores the chain on the first job the way Laravel's
+// PendingChain::dispatch does with onQueue: chainQueue sends every later job
+// to the same queue, where Laravel would otherwise use the default one.
+func (d *Dispatcher) injectChain(command string, chain []json.RawMessage, queue string) (string, error) {
 	chainStrs := make([]any, len(chain))
 	for i, c := range chain {
 		chainStrs[i] = string(c)
@@ -240,7 +243,7 @@ func (d *Dispatcher) injectChain(command string, chain []json.RawMessage) (strin
 		if err := json.Unmarshal([]byte(command), &obj); err != nil {
 			return "", fmt.Errorf("inject chain: unmarshal JSON command: %w", err)
 		}
-		obj["chained"] = chainStrs
+		setChain(obj, chainStrs, queue)
 		b, err := json.Marshal(obj)
 		if err != nil {
 			return "", fmt.Errorf("inject chain: marshal JSON command: %w", err)
@@ -255,7 +258,15 @@ func (d *Dispatcher) injectChain(command string, chain []json.RawMessage) (strin
 		if !ok {
 			return "", fmt.Errorf("inject chain: decoded command is not an object")
 		}
-		obj.Properties["chained"] = chainStrs
+		setChain(obj.Properties, chainStrs, queue)
 		return phpserialize.Encode(obj)
+	}
+}
+
+func setChain(props map[string]any, chain []any, queue string) {
+	props["chained"] = chain
+	props["chainQueue"] = queue
+	if q, _ := props["queue"].(string); q == "" {
+		props["queue"] = queue
 	}
 }
