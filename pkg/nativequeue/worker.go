@@ -29,7 +29,8 @@ type WorkerOptions struct {
 	// Backoff is the delay before each retry. Retry n waits Backoff[n-1]
 	// and the last entry repeats. Empty retries at once.
 	Backoff []time.Duration
-	// Failed is called after a job that failed for good is deleted.
+	// Failed is called after a job that failed for good is deleted. A job
+	// that ran but whose chain can't continue fails with ErrChain.
 	Failed func(ctx context.Context, job *Job, err error)
 }
 
@@ -85,8 +86,13 @@ func (w *Worker) process(ctx context.Context, job *Job, readErr error) error {
 		err = fmt.Errorf("%w: %s", ErrUnknownJob, job.Name)
 	default:
 		if err = w.run(ctx, job, handler); err == nil {
-			_, err = job.Delete(settle)
-			return err
+			if err = job.dispatchNext(settle); err == nil {
+				_, err = job.Delete(settle)
+			}
+			if !errors.Is(err, ErrChain) {
+				return err
+			}
+			break
 		}
 		if job.Attempts < tries {
 			_, err = job.Release(settle, w.backoff(job.Attempts))
