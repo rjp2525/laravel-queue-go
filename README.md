@@ -554,6 +554,8 @@ w := nativequeue.NewWorker(q, nativequeue.WorkerOptions{
     Tries:   3,
     Backoff: []time.Duration{10 * time.Second, time.Minute},
     Failed:  func(ctx context.Context, job *nativequeue.Job, err error) { /* ... */ },
+    // Optional: keep jobs that fail for good in the app's failed_jobs table for queue:failed and queue:retry.
+    FailedJobs: &nativequeue.FailedJobs{DB: db},
 })
 w.Register("app/jobs.SendEmail", func(ctx context.Context, job *nativequeue.Job) error {
     var data struct{ To string `json:"to"` }
