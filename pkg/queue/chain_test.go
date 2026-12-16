@@ -89,7 +89,7 @@ func TestChainIsReadableByPHP(t *testing.T) {
 	require.NoError(t, os.WriteFile(script, []byte(`<?php
 namespace App\Jobs;
 
-trait Queueable { public $chained = []; }
+trait Queueable { public $chained = []; public $queue; public $chainQueue; }
 class ProcessPodcast  { use Queueable; public $podcastId; }
 class OptimizePodcast { use Queueable; public $podcastId; public $quality; }
 class ReleasePodcast  { use Queueable; public $podcastId; }
