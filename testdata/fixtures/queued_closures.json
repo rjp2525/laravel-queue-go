@@ -1,0 +1,91 @@
+{
+  "key": "base64:9WFk7pFfHqAo3F7gEl7bXqQjw7if86IiTJ/kZ6VrxBo=",
+  "plain": {
+    "uuid": "d6e0b0d2-6c2d-41c4-8480-c800641a9b28",
+    "displayName": "Closure (gen.php:7)",
+    "job": "Illuminate\\Queue\\CallQueuedHandler@call",
+    "maxTries": null,
+    "maxExceptions": null,
+    "failOnTimeout": false,
+    "countCrashesAsExceptions": false,
+    "backoff": null,
+    "timeout": null,
+    "retryUntil": null,
+    "deleteWhenMissingModels": true,
+    "data": {
+      "commandName": "Illuminate\\Queue\\CallQueuedClosure",
+      "command": "O:34:\"Illuminate\\Queue\\CallQueuedClosure\":1:{s:7:\"closure\";O:47:\"Laravel\\SerializableClosure\\SerializableClosure\":1:{s:12:\"serializable\";O:46:\"Laravel\\SerializableClosure\\Serializers\\Signed\":2:{s:12:\"serializable\";s:220:\"O:46:\"Laravel\\SerializableClosure\\Serializers\\Native\":5:{s:3:\"use\";a:0:{}s:8:\"function\";s:45:\"function () {\n    \\logger()->info('plain');\n}\";s:5:\"scope\";N;s:4:\"this\";N;s:4:\"self\";s:32:\"00000000000001da0000000000000000\";}\";s:4:\"hash\";s:44:\"dETVKPWeHb9xzUT3bPr0h3qPdpWo02sOPIAhKs6QRvk=\";}}}",
+      "batchId": null
+    },
+    "createdAt": 1797393115,
+    "id": "ll69k7w51GKtyox8q07nePNFMfvkUVFj",
+    "attempts": 0,
+    "delay": null
+  },
+  "use": {
+    "uuid": "3f6653f9-7c3b-42ee-a5ff-c354d0e9eefd",
+    "displayName": "ship-order - Closure (gen.php:11)",
+    "job": "Illuminate\\Queue\\CallQueuedHandler@call",
+    "maxTries": null,
+    "maxExceptions": null,
+    "failOnTimeout": false,
+    "countCrashesAsExceptions": false,
+    "backoff": null,
+    "timeout": null,
+    "retryUntil": null,
+    "deleteWhenMissingModels": true,
+    "data": {
+      "commandName": "Illuminate\\Queue\\CallQueuedClosure",
+      "command": "O:34:\"Illuminate\\Queue\\CallQueuedClosure\":2:{s:4:\"name\";s:10:\"ship-order\";s:7:\"closure\";O:47:\"Laravel\\SerializableClosure\\SerializableClosure\":1:{s:12:\"serializable\";O:46:\"Laravel\\SerializableClosure\\Serializers\\Signed\":2:{s:12:\"serializable\";s:368:\"O:46:\"Laravel\\SerializableClosure\\Serializers\\Native\":5:{s:3:\"use\";a:3:{s:5:\"order\";s:6:\"A-1001\";s:3:\"qty\";i:3;s:4:\"tags\";a:2:{s:3:\"vip\";b:1;s:4:\"list\";a:2:{i:0;i:1;i:1;i:2;}}}s:8:\"function\";s:90:\"function () use ($order, $qty, $tags) {\n    \\logger()->info(\"ship $order x$qty\", $tags);\n}\";s:5:\"scope\";N;s:4:\"this\";N;s:4:\"self\";s:32:\"00000000000001da0000000000000000\";}\";s:4:\"hash\";s:44:\"6jhIMia5dZX+PGlV0VmY8xmxeq3kNcFF0zEFECsnOH0=\";}}}",
+      "batchId": null
+    },
+    "createdAt": 1797393115,
+    "id": "KLPADlCf3gJ9T8DiZ9HnIL1KTdXfnIpL",
+    "attempts": 0,
+    "delay": null
+  },
+  "this": {
+    "uuid": "46b52a9d-1b2b-45d5-b8fc-bb97da93d657",
+    "displayName": "team-report - Closure (Reporter.php:10)",
+    "job": "Illuminate\\Queue\\CallQueuedHandler@call",
+    "maxTries": null,
+    "maxExceptions": null,
+    "failOnTimeout": false,
+    "countCrashesAsExceptions": false,
+    "backoff": null,
+    "timeout": null,
+    "retryUntil": null,
+    "deleteWhenMissingModels": true,
+    "data": {
+      "commandName": "Illuminate\\Queue\\CallQueuedClosure",
+      "command": "O:34:\"Illuminate\\Queue\\CallQueuedClosure\":2:{s:4:\"name\";s:11:\"team-report\";s:7:\"closure\";O:47:\"Laravel\\SerializableClosure\\SerializableClosure\":1:{s:12:\"serializable\";O:46:\"Laravel\\SerializableClosure\\Serializers\\Signed\":2:{s:12:\"serializable\";s:428:\"O:46:\"Laravel\\SerializableClosure\\Serializers\\Native\":5:{s:3:\"use\";a:1:{s:9:\"recipient\";s:15:\"ops@example.com\";}s:8:\"function\";s:113:\"function () use ($recipient) {\n            logger()->info($this->team.' '.$recipient.' '.$this->limit);\n        }\";s:5:\"scope\";s:20:\"App\\Support\\Reporter\";s:4:\"this\";O:20:\"App\\Support\\Reporter\":2:{s:4:\"team\";s:7:\"billing\";s:8:\"\u0000*\u0000limit\";i:7;}s:4:\"self\";s:32:\"00000000000001e90000000000000000\";}\";s:4:\"hash\";s:44:\"x1GuCg7/kO2GnKHKiN4u0Fx31oqGxrsKzxtZyNeemX8=\";}}}",
+      "batchId": null
+    },
+    "createdAt": 1797393115,
+    "id": "VmPgACEagAqWyQecxG9Il0XQ7re8g3ba",
+    "attempts": 0,
+    "delay": null
+  },
+  "unsigned": {
+    "uuid": "f0c80f53-5ec5-4309-98fe-39a37c56f23a",
+    "displayName": "Closure (gen.php:17)",
+    "job": "Illuminate\\Queue\\CallQueuedHandler@call",
+    "maxTries": null,
+    "maxExceptions": null,
+    "failOnTimeout": false,
+    "countCrashesAsExceptions": false,
+    "backoff": null,
+    "timeout": null,
+    "retryUntil": null,
+    "deleteWhenMissingModels": true,
+    "data": {
+      "commandName": "Illuminate\\Queue\\CallQueuedClosure",
+      "command": "O:34:\"Illuminate\\Queue\\CallQueuedClosure\":1:{s:7:\"closure\";O:47:\"Laravel\\SerializableClosure\\SerializableClosure\":1:{s:12:\"serializable\";O:46:\"Laravel\\SerializableClosure\\Serializers\\Native\":5:{s:3:\"use\";a:1:{s:5:\"order\";s:6:\"A-1001\";}s:8:\"function\";s:53:\"function () use ($order) { \\logger()->info($order); }\";s:5:\"scope\";N;s:4:\"this\";N;s:4:\"self\";s:32:\"00000000000000930000000000000000\";}}}",
+      "batchId": null
+    },
+    "createdAt": 1797393115,
+    "id": "5Zhimj1GWMjy5uhSNUFzKJwfoe773BHa",
+    "attempts": 0,
+    "delay": null
+  }
+}

@@ -11,15 +11,15 @@ Better to read this page now than to discover it in production.
 
 Only Laravel's `redis` queue connection. `database`, `sqs`, `beanstalkd` and `sync` use different mechanics entirely.
 
-### Queued closures
-
-`dispatch(function () { ... })` serializes PHP code. Go can't run it. Use a job class.
-
 ### Running PHP
 
 A Go handler receives the job's data, not its behaviour. `handle()`, the service container, facades and Eloquent stay in PHP. This is the point of the package rather than a gap in it, but it does mean each job a Go worker takes on needs its logic written in Go.
 
 ## Partly supported
+
+### Queued closures
+
+`dispatch(function () { ... })` serializes PHP code. Go can't run it. A Go handler can read the closure's code and `use` variables and do the same work in Go. Give the closure a `->name()` and register a handler under it. See [queued closures](/docs/handlers/#queued-closures).
 
 ### `$maxExceptions`
 

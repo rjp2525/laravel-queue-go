@@ -118,6 +118,36 @@ e.CaseName  // "Shipped"
 
 PHP serializes the case, not its backing value, so `'shipped'` or `3` is not in the payload. Map case names to whatever your Go code uses.
 
+## Queued closures
+
+Go can't run the PHP inside `dispatch(function () { ... })`. What it can do is read the closure and hand it to a Go handler that does the same work. Name the closure in PHP:
+
+```php
+dispatch(function () use ($order, $qty) {
+    // ...
+})->name('ship-order');
+```
+
+Then register a handler under that name:
+
+```go
+w.Register("ship-order", func(ctx context.Context, job *queue.Job) error {
+    c, err := job.Closure()
+    if err != nil {
+        return err
+    }
+    c.Use["order"] // "A-1001"
+    c.Use["qty"]   // int64(3)
+    return ship(ctx, c.Use["order"].(string))
+})
+```
+
+`job.Closure()` gives you the closure's `Name`, its PHP source in `Code`, the `use` variables in `Use`, the bound class in `Scope` and the bound object in `This`. The values decode like any other PHP value.
+
+Laravel signs closures with your `APP_KEY`. The worker checks that signature the way Laravel does, so it needs the key through `WorkerOptions.Encrypter` (see [encrypted jobs](/docs/workers/#encrypted-jobs)). Only the current key counts, not `APP_PREVIOUS_KEYS`. A closure that was changed after signing fails with `queue.ErrInvalidClosureSignature` before your handler runs. So does an unsigned closure while a key is set.
+
+Unnamed closures all have the command name `Illuminate\Queue\CallQueuedClosure`. You can register that name to take every closure and call `job.Closure()` yourself. Its display name has the file and line it was written on, which changes as soon as someone edits the file, so I wouldn't route on it.
+
 ## Job metadata
 
 Everything Laravel knows about the job is on the `Job`:
