@@ -124,13 +124,13 @@ queue.WorkerOptions{
     StopOnEmpty: false,          // exit when queue drains
     MaxTries:    0,              // attempts for jobs without maxTries, like --tries (0 = unlimited; Laravel defaults to 1)
     Backoff:     0,              // retry delay for jobs without backoff, like --backoff
-    Cache:       store,          // the app's cache, for queue:restart and queue:pause (nil = ignore them)
+    Cache:       store,          // the app's cache, for queue:restart, queue:pause and maxExceptions (nil = ignore them)
 }
 ```
 
 ### Laravel's cache (`queue:restart`, `queue:pause`)
 
-`queue:restart` and `queue:pause` leave their signals in the app's cache. `pkg/cache` reads Laravel's `redis` and `database` cache stores. Give one to the worker and it stops after `queue:restart` and leaves a paused queue alone until `queue:resume`.
+`queue:restart` and `queue:pause` leave their signals in the app's cache. `pkg/cache` reads Laravel's `redis` and `database` cache stores. Give one to the worker and it stops after `queue:restart` and leaves a paused queue alone until `queue:resume`. It also counts exceptions under `job-exceptions:{uuid}` and fails a job at its `maxExceptions`, sharing the count with PHP workers.
 
 ```go
 cfg := config.FromEnv()

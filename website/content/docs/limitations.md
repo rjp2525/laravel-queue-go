@@ -23,7 +23,7 @@ A Go handler receives the job's data, not its behaviour. `handle()`, the service
 
 ### `$maxExceptions`
 
-Read from the payload, not enforced. Laravel counts exceptions in the application cache, which Go has no handle on. Use `$tries`.
+Enforced when the worker has your app's cache, the same way Laravel does it. Without one it's ignored. Laravel 13's `$countCrashesAsExceptions` isn't supported. See [max exceptions](/docs/retries/#max-exceptions).
 
 ### Batches
 

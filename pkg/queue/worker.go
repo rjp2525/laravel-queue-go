@@ -397,7 +397,14 @@ func (w *Worker) handleFailure(ctx context.Context, job *Job, jobErr error, dura
 		return
 	}
 
-	if !job.willExceedMaxAttempts(w.options.MaxTries) {
+	// Both run, as in Worker::handleJobException: the exception is counted
+	// even when the attempts are used up.
+	exhausted := job.willExceedMaxAttempts(w.options.MaxTries)
+	if w.willExceedMaxExceptions(ctx, job) {
+		exhausted = true
+	}
+
+	if !exhausted {
 		delay := w.options.Backoff
 		if job.payload.HasBackoff() {
 			delay = job.BackoffDuration()
@@ -416,6 +423,37 @@ func (w *Worker) handleFailure(ctx context.Context, job *Job, jobErr error, dura
 	}
 
 	w.fail(ctx, job, jobErr, duration)
+}
+
+// willExceedMaxExceptions mirrors Worker::markJobAsFailedIfWillExceedMaxExceptions:
+// it counts the exception under "job-exceptions:{uuid}" for a day and
+// reports whether the job reached its maxExceptions.
+func (w *Worker) willExceedMaxExceptions(ctx context.Context, job *Job) bool {
+	maxExceptions := job.MaxExceptions()
+	if w.options.Cache == nil || job.UUID() == "" || maxExceptions == nil {
+		return false
+	}
+	store, key := w.options.Cache, "job-exceptions:"+job.UUID()
+
+	v, err := store.Get(ctx, key)
+	if n, _ := v.(int64); err == nil && n == 0 {
+		err = store.Put(ctx, key, 0, 24*time.Hour)
+	}
+	var count int64
+	if err == nil {
+		count, err = store.Increment(ctx, key)
+	}
+	if err != nil {
+		w.logger.Error("failed to count job exception", "job", job.DisplayName(), "error", err)
+		return false
+	}
+	if int64(*maxExceptions) > count {
+		return false
+	}
+	if err := store.Forget(ctx, key); err != nil {
+		w.logger.Error("failed to clear job exceptions", "job", job.DisplayName(), "error", err)
+	}
+	return true
 }
 
 // fail removes the job from the queue for good and records it as failed.
