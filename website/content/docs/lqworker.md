@@ -35,7 +35,7 @@ You should see the job logged as JSON with its class name, UUID and attempt numb
 ## Flags
 
 ```text
---queue              queue to consume (default "default")
+--queue              queues to consume, highest priority first: high,low (default "default")
 --redis              Redis address, host:port
 --redis-username     Redis ACL username
 --redis-password     Redis password

@@ -46,6 +46,8 @@ func WithDeleteWhenMissingModels(v bool) PayloadOption {
 }
 
 type WorkerOptions struct {
+	// Queue is the queue to work, or several separated by commas in priority
+	// order ("high,default,low"), like "queue:work --queue".
 	Queue       string
 	Concurrency int
 	MaxJobs     int

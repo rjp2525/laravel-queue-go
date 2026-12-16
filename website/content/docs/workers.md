@@ -3,7 +3,7 @@ title: Workers
 description: Starting a worker, running jobs concurrently, limits and shutting down without losing work.
 ---
 
-A worker pulls jobs off one queue and hands each to the handler registered for its class. It's the Go counterpart of `php artisan queue:work`.
+A worker pulls jobs off one or more queues and hands each to the handler registered for its class. It's the Go counterpart of `php artisan queue:work`.
 
 ## Manager or standalone
 
@@ -33,7 +33,7 @@ worker.Register(`App\Jobs\ResizeImage`, resizeImage)
 
 ```go
 queue.WorkerOptions{
-    Queue:       "default",        // the queue to consume
+    Queue:       "default",        // the queue to consume, or several: "high,default,low"
     Concurrency: 4,                // jobs running at once (0 or 1 runs them one by one)
     Sleep:       3 * time.Second,  // pause when the queue is empty
     MaxJobs:     0,                // stop after this many jobs (0 = never)
@@ -74,7 +74,17 @@ With `Concurrency: 8` the worker runs up to eight handlers at once, each in its 
 
 How high should it go? For I/O-bound jobs (HTTP calls, database writes), tens or hundreds is normal, limited by what the systems you call can take. For CPU-bound jobs, start at the number of cores.
 
-One worker consumes one queue. To cover several, run several workers in the same process:
+## Several queues
+
+Like `queue:work --queue=high,default,low`, a worker can take several queues in priority order:
+
+```go
+worker := mgr.Worker(queue.WorkerOptions{Queue: "high,default,low"})
+```
+
+Before each job it checks `high` first. It only takes from `default` when `high` is empty and only from `low` when both are empty.
+
+When the queues need different concurrency, run a worker per queue in the same process instead:
 
 ```go
 var wg sync.WaitGroup
@@ -95,6 +105,8 @@ driver := queue.NewRedisDriver(rdb, queue.RedisDriverConfig{
 ```
 
 This is Laravel's `block_for`. Keep it at a few seconds: it also bounds how quickly a worker notices it has been asked to stop.
+
+With several queues only the first one blocks, as in Laravel. A job on a lower queue can wait up to `BlockFor` while the worker waits on the first.
 
 ## Shutting down
 

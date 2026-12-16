@@ -115,7 +115,7 @@ dispatcher := mgr.Dispatcher()
 
 ```go
 queue.WorkerOptions{
-    Queue:       "default",      // queue name to process
+    Queue:       "default",      // queue to process, or several in priority order: "high,default,low"
     Concurrency: 4,              // parallel goroutines (1 = serial)
     MaxJobs:     1000,           // stop after N jobs (0 = unlimited)
     MaxTime:     3600,           // stop after N seconds (0 = unlimited)
