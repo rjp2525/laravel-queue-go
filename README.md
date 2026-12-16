@@ -541,7 +541,7 @@ w.Register("app/jobs.SendEmail", func(ctx context.Context, job *nativequeue.Job)
 err = w.Run(ctx)
 ```
 
-The worker renews each job's lease while it runs and settles it the way the frameworks do. A release leaves the payload alone, so `context`, `trace`, `chain` and `batch` survive for a Laravel worker to use. A Go handler doesn't continue chains or update batches. See the [Laravel Go and Rust docs](https://laravel-queue-go.reno.sh/docs/laravel-go-rust/) for job names, the format and the limits.
+The worker renews each job's lease while it runs and settles it the way the frameworks do. A release leaves the payload alone, so `context`, `trace`, `chain` and `batch` survive for a Laravel worker to use. The worker continues chains from both frameworks but doesn't update batches. See the [Laravel Go and Rust docs](https://laravel-queue-go.reno.sh/docs/laravel-go-rust/) for job names, the format and the limits.
 
 ## Known limitations
 
