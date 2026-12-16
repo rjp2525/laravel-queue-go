@@ -31,5 +31,5 @@ w := nativequeue.NewWorker(q, nativequeue.WorkerOptions{
 ```
 
 `Table` defaults to `failed_jobs` and `Connection` to `redis`. Set `Connection` to the name the
-app gives the queue connection the worker reads, or `queue:retry` can't find it. Set `Dialect`
+app gives the queue connection the worker reads. Otherwise `queue:retry` can't find it. Set `Dialect`
 when the driver is wrapped and can't be detected.
