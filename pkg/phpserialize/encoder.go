@@ -204,6 +204,10 @@ func encodeMap(b *strings.Builder, val map[string]any) error {
 }
 
 func encodeObject(b *strings.Builder, obj *Object) error {
+	if obj.Serializable != nil {
+		fmt.Fprintf(b, "C:%d:\"%s\":%d:{%s}", len(obj.ClassName), obj.ClassName, len(obj.Serializable.Data), obj.Serializable.Data)
+		return nil
+	}
 	b.WriteString("O:")
 	b.WriteString(strconv.Itoa(len(obj.ClassName)))
 	b.WriteString(":\"")

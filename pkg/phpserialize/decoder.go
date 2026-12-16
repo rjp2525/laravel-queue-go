@@ -79,7 +79,7 @@ func (d *decoder) readValue() (any, error) {
 		// Object back-references occupy a slot of their own.
 		val, err = d.readReference()
 	case 'C':
-		val, err = d.readCustomObject()
+		val, err = d.readCustomObject(slot)
 	case 'E':
 		val, err = d.readEnum()
 	default:
@@ -313,9 +313,8 @@ func (d *decoder) readReference() (any, error) {
 	return d.refs[idx], nil
 }
 
-func (d *decoder) readCustomObject() (any, error) {
-	// C:className:dataLen:{data} — custom serializable objects.
-	// We treat these as opaque strings since we can't deserialize custom PHP logic.
+func (d *decoder) readCustomObject(slot int) (any, error) {
+	// C:className:dataLen:{data}, written by a class implementing Serializable.
 	if !d.expect("C:") {
 		return nil, fmt.Errorf("expected 'C:' prefix")
 	}
@@ -344,16 +343,33 @@ func (d *decoder) readCustomObject() (any, error) {
 	if d.pos+dataLen > len(d.data) {
 		return nil, fmt.Errorf("custom object data exceeds buffer")
 	}
+
+	obj := &Object{
+		ClassName:    className,
+		Properties:   map[string]any{},
+		Serializable: &Serializable{Data: d.data[d.pos : d.pos+dataLen]},
+	}
+	d.refs[slot] = obj
+	obj.Serializable.Value = d.readNested(dataLen)
 	d.pos += dataLen
 	if !d.expect("}") {
 		return nil, fmt.Errorf("expected } after custom object")
 	}
-
-	obj := &Object{
-		ClassName:  className,
-		Properties: map[string]any{},
-	}
 	return obj, nil
+}
+
+// readNested decodes the next n bytes as one value, the way unserialize()
+// inside Serializable::unserialize() does. PHP shares the slot table with
+// the outer value there, so r: in the payload can point outside it. When the
+// bytes aren't exactly one value it returns nil and leaves the slots alone.
+func (d *decoder) readNested(n int) any {
+	sub := &decoder{data: d.data[:d.pos+n], pos: d.pos, depth: d.depth, refs: d.refs}
+	val, err := sub.readValue()
+	if err != nil || sub.pos != len(sub.data) {
+		return nil
+	}
+	d.refs = sub.refs
+	return val
 }
 
 func (d *decoder) readEnum() (any, error) {

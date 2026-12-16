@@ -76,6 +76,26 @@ if ref := phpserialize.AsModelIdentifier(obj.Properties["user"]); ref != nil {
 }
 ```
 
+### Dates and collections
+
+Carbon, `CarbonImmutable`, `DateTime` and `DateTimeImmutable` all serialize the same way. `AsTime` turns any of them into a `time.Time` in the zone PHP had:
+
+```go
+if at, ok := phpserialize.AsTime(obj.Properties["sendAt"]); ok {
+    fmt.Println(at.UTC())
+}
+```
+
+Named zones and offsets work. Zone abbreviations only work when Go knows a zone by that name, so `EST` works and `EDT` doesn't.
+
+`AsCollection` returns the items of an `Illuminate\Support\Collection` or an Eloquent collection as an `*Array`. In a job that uses `SerializesModels`, an Eloquent collection arrives as a `ModelIdentifier` instead.
+
+### `Serializable` objects
+
+Classes that implement PHP's old `Serializable` interface write their own payload in the `C:` format. That payload is on `obj.Serializable.Data`, exactly as PHP wrote it. Most of these classes call `serialize()` inside `serialize()`. Then `obj.Serializable.Value` holds the decoded value. It's `nil` when the payload is something else.
+
+PHP decodes that inner payload as part of the outer value, so a reference inside it can point to an object outside it. The decoder does the same. When you encode the object again, the payload is written back byte for byte.
+
 ## Encoding
 
 ```go
@@ -87,6 +107,12 @@ cmd, err := phpserialize.MarshalObject(`App\Jobs\SendInvoice`, map[string]any{"i
 ```
 
 Go integers, floats, strings, bools, `nil`, slices and maps are supported, along with `*Object`, `*Array` and `*Enum`. Maps are written with their keys sorted, so output is stable.
+
+To send a date, build the object PHP expects:
+
+```go
+phpserialize.TimeObject(`Carbon\CarbonImmutable`, time.Now())
+```
 
 To send an enum to PHP:
 
@@ -106,6 +132,5 @@ Decoding only builds data. Unlike `unserialize()` in PHP, it never instantiates 
 
 ## What it can't read
 
-- **`Serializable` objects** (the old `C:` format) decode to an `Object` with the right class name and no properties. Their contents are opaque.
 - **Closures.** A queued closure is a signed, serialized PHP function. There is nothing to run in Go, but `job.Closure()` reads its code and `use` variables. See [queued closures](/docs/handlers/#queued-closures).
 - **Encrypted commands** on their own. Jobs that implement `ShouldBeEncrypted` carry ciphertext. Give the worker your app key and it decrypts them first. See [encrypted jobs](/docs/workers/#encrypted-jobs).

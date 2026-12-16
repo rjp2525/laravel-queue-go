@@ -39,6 +39,10 @@ Laravel takes a lock when it dispatches a unique job and releases it when the jo
 
 If Go handles a unique job, give it a short `uniqueFor`. Or drop `ShouldBeUnique` and deduplicate in the handler.
 
+### `Serializable` objects
+
+A class that implements PHP's old `Serializable` interface writes its own payload, so it has no properties to read. Go gets that payload and decodes it when the class wrote it with `serialize()`. A custom format has to be parsed by hand. See [`Serializable` objects](/docs/php-serialization/#serializable-objects).
+
 ### Job middleware defined in PHP
 
 A job's `middleware()` method is PHP code and doesn't run in Go. Recreate what you need with [Go middleware](/docs/middleware/). The Go locks and rate limiters use their own Redis keys, separate from Laravel's.
