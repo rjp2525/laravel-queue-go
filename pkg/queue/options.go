@@ -1,6 +1,10 @@
 package queue
 
-import "time"
+import (
+	"time"
+
+	"github.com/rjp2525/laravel-queue-go/v2/pkg/cache"
+)
 
 type PayloadOption func(*LaravelPayload)
 
@@ -65,6 +69,11 @@ type WorkerOptions struct {
 	// Encrypter decrypts the commands of jobs that implement Laravel's
 	// ShouldBeEncrypted. Without it those jobs reach handlers with no data.
 	Encrypter *Encrypter
+
+	// Cache is the Laravel app's cache store. With it the worker stops after
+	// "php artisan queue:restart" and does not take jobs from a queue paused
+	// with "queue:pause", like queue:work.
+	Cache cache.Store
 }
 
 type DispatchOptions struct {

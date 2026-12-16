@@ -68,6 +68,28 @@ The cipher is whatever `config('app.cipher')` says in your app. That's `AES-256-
 
 Without an encrypter the handler still runs but gets no data. With one, a job that no key can decrypt is failed and kept in `failed_jobs`, which is what Laravel does too.
 
+## Restart and pause
+
+`php artisan queue:restart` and `queue:pause` work by writing to your app's cache. Give the worker that cache and it follows them like `queue:work` does:
+
+```go
+// CACHE_STORE=redis: values on REDIS_CACHE_DB (1), locks on REDIS_DB (0).
+cacheClient := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr, DB: cfg.RedisCacheDB})
+store := cache.NewRedisStore(cacheClient, rdb, cfg.RedisPrefix+cfg.CachePrefix)
+
+// CACHE_STORE=database, Laravel's default: the cache and cache_locks tables.
+store, err := cache.NewDatabaseStore(db, cfg.CachePrefix)
+
+worker := mgr.Worker(queue.WorkerOptions{Queue: "default", Cache: store})
+```
+
+- After `queue:restart` the worker finishes the jobs it's running and `Run` returns. Your process manager starts it again, which is how a deploy picks up new code.
+- While `queue:pause redis:default` is in effect the worker takes nothing from that queue and sleeps as if it were empty. `queue:resume` lets it carry on. `Queue::pauseAll()` pauses it too.
+
+The connection in `redis:default` is the worker's connection name, `redis` unless you changed it with `mgr.SetConnection`. The worker checks the cache before every job it reserves, like Laravel does.
+
+`cfg.CachePrefix` follows Laravel's default, a slug of `APP_NAME` plus `-cache-` (or `_cache_` before Laravel 12). If it doesn't match, ask the app: `php artisan tinker --execute="echo config('cache.prefix');"`.
+
 ## Concurrency
 
 With `Concurrency: 8` the worker runs up to eight handlers at once, each in its own goroutine. It only reserves a job when a slot is free, so a worker never holds more jobs than it can run. Handlers must be safe to run concurrently with each other.

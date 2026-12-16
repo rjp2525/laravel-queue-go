@@ -124,7 +124,23 @@ queue.WorkerOptions{
     StopOnEmpty: false,          // exit when queue drains
     MaxTries:    0,              // attempts for jobs without maxTries, like --tries (0 = unlimited; Laravel defaults to 1)
     Backoff:     0,              // retry delay for jobs without backoff, like --backoff
+    Cache:       store,          // the app's cache, for queue:restart and queue:pause (nil = ignore them)
 }
+```
+
+### Laravel's cache (`queue:restart`, `queue:pause`)
+
+`queue:restart` and `queue:pause` leave their signals in the app's cache. `pkg/cache` reads Laravel's `redis` and `database` cache stores. Give one to the worker and it stops after `queue:restart` and leaves a paused queue alone until `queue:resume`.
+
+```go
+cfg := config.FromEnv()
+
+// CACHE_STORE=redis: values on REDIS_CACHE_DB, locks on REDIS_DB.
+cacheClient := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr, DB: cfg.RedisCacheDB})
+store := cache.NewRedisStore(cacheClient, rdb, cfg.RedisPrefix+cfg.CachePrefix)
+
+// CACHE_STORE=database (Laravel's default): the cache and cache_locks tables.
+store, err := cache.NewDatabaseStore(db, cfg.CachePrefix)
 ```
 
 ### Handler registration
@@ -436,6 +452,9 @@ All settings can be loaded from environment variables. The loader also understan
 | `APP_NAME` | (empty) | Laravel `APP_NAME`. Used to derive the Redis prefix when `REDIS_PREFIX` is unset |
 | `APP_KEY` | (empty) | Laravel `APP_KEY`, for `queue.NewEncrypter` |
 | `APP_PREVIOUS_KEYS` | (empty) | Comma separated old keys, tried when decrypting |
+| `CACHE_STORE` | `database` | Laravel cache store (`CACHE_DRIVER` before Laravel 11) |
+| `CACHE_PREFIX` | derived | Cache key prefix, `{slug(APP_NAME)}-cache-` on Laravel 12+ and `_cache_` before |
+| `REDIS_CACHE_DB` | `1` | Redis database of the `redis` cache store |
 
 ```go
 import "github.com/rjp2525/laravel-queue-go/v2/pkg/config"
@@ -466,6 +485,8 @@ lqworker \
 All flags can also be set via environment variables. Time flags (`--sleep`, `--retry-after`, `--block-for`, `--shutdown-timeout`) take seconds like `queue:work` (`--sleep=3`) or a Go duration (`--sleep=500ms`).
 
 On the first `SIGTERM` / `SIGINT` the worker stops taking jobs and lets the running ones finish. A second signal cancels them. So does `--shutdown-timeout` running out.
+
+With `CACHE_STORE=redis` it also exits after `php artisan queue:restart` and skips a queue paused with `queue:pause`. The binary has no SQL driver, so it can't read the `database` cache store.
 
 > **Warning:** `lqworker` has no job handlers. Its default handler logs each job and acknowledges it, which removes the job from the queue. Use it to check connectivity or to drain a test queue, not on a queue whose jobs you need. For real work, import the library and register handlers in your own binary.
 

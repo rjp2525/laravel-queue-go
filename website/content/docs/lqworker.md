@@ -60,6 +60,8 @@ Every setting can also come from the [environment](/docs/configuration/#variable
 
 On the first `SIGTERM` or `SIGINT`, `lqworker` stops taking jobs and waits for the running ones. A second signal cancels them. So does `--shutdown-timeout` running out.
 
+With `CACHE_STORE=redis` it also reads your app's cache. It exits after `php artisan queue:restart` and leaves a queue alone while it's paused with `queue:pause`. It has no SQL driver, so with the `database` cache store it doesn't see those signals. See [restart and pause](/docs/workers/#restart-and-pause).
+
 ## For real workloads
 
 Write your own `main`. It's about thirty lines and the [quick start](/docs/quick-start/) has all of them. It's also the only way to register handlers. `lqworker`'s source in `cmd/lqworker` is a reasonable starting point for flag handling and shutdown.

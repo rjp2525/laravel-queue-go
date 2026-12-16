@@ -49,6 +49,15 @@ type Config struct {
 	// APP_PREVIOUS_KEYS, for queue.NewEncrypter.
 	AppKey          string
 	AppPreviousKeys []string
+
+	// CacheStore is the Laravel cache store (CACHE_STORE, or CACHE_DRIVER
+	// before Laravel 11), "database" by default as in Laravel 11+.
+	CacheStore string
+	// CachePrefix is CACHE_PREFIX, derived from APP_NAME when not set.
+	CachePrefix string
+	// RedisCacheDB is the Redis database of the "redis" cache store
+	// (REDIS_CACHE_DB, 1 by default). Its locks stay on RedisDB.
+	RedisCacheDB int
 }
 
 func DefaultConfig() *Config {
@@ -64,6 +73,9 @@ func DefaultConfig() *Config {
 		MigrationBatchSize: 100,
 		FailedJobsTable:    "failed_jobs",
 		FailedJobsDriver:   "database",
+		CacheStore:         "database",
+		CachePrefix:        "laravel-cache-",
+		RedisCacheDB:       1,
 	}
 }
 
@@ -130,6 +142,14 @@ func FromEnv() *Config {
 		c.RedisPrefix = c.LaravelVersion.RedisPrefix(c.AppName)
 	}
 
+	envString(&c.CacheStore, "CACHE_STORE", "CACHE_DRIVER")
+	_ = envInt(&c.RedisCacheDB, "REDIS_CACHE_DB")
+	c.CachePrefix = c.LaravelVersion.CachePrefix(c.AppName)
+	// Unlike REDIS_PREFIX, an empty CACHE_PREFIX is common and means none.
+	if _, ok := os.LookupEnv("CACHE_PREFIX"); ok {
+		c.CachePrefix = envValue("CACHE_PREFIX")
+	}
+
 	return c
 }
 
@@ -140,6 +160,7 @@ func Load() (*Config, error) {
 	var scratch Config
 	return FromEnv(), errors.Join(
 		envInt(&scratch.RedisDB, "REDIS_DB"),
+		envInt(&scratch.RedisCacheDB, "REDIS_CACHE_DB"),
 		envDuration(&scratch.RetryAfter, "QUEUE_RETRY_AFTER", "REDIS_QUEUE_RETRY_AFTER"),
 		envDuration(&scratch.BlockFor, "QUEUE_BLOCK_FOR"),
 		envInt(&scratch.Concurrency, "QUEUE_CONCURRENCY"),

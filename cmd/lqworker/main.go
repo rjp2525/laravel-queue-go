@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/rjp2525/laravel-queue-go/v2/pkg/cache"
 	"github.com/rjp2525/laravel-queue-go/v2/pkg/config"
 	"github.com/rjp2525/laravel-queue-go/v2/pkg/queue"
 )
@@ -127,6 +128,9 @@ func main() {
 		if os.Getenv("REDIS_PREFIX") == "" {
 			cfg.RedisPrefix = v.RedisPrefix(cfg.AppName)
 		}
+		if _, ok := os.LookupEnv("CACHE_PREFIX"); !ok {
+			cfg.CachePrefix = v.CachePrefix(cfg.AppName)
+		}
 	}
 	if prefix != "" {
 		cfg.RedisPrefix = prefix
@@ -144,6 +148,22 @@ func main() {
 		DB:       cfg.RedisDB,
 	})
 	defer rdb.Close()
+
+	// queue:restart and queue:pause signals live in the app's cache. This
+	// binary has no SQL driver, so it only reads the "redis" store.
+	var cacheStore cache.Store
+	if cfg.CacheStore == "redis" {
+		cacheClient := redis.NewClient(&redis.Options{
+			Addr:     cfg.RedisAddr,
+			Username: cfg.RedisUsername,
+			Password: cfg.RedisPassword,
+			DB:       cfg.RedisCacheDB,
+		})
+		defer cacheClient.Close()
+		cacheStore = cache.NewRedisStore(cacheClient, rdb, cfg.RedisPrefix+cfg.CachePrefix)
+	} else {
+		logger.Info("queue:restart and queue:pause are only read from CACHE_STORE=redis", "cache_store", cfg.CacheStore)
+	}
 
 	// The first SIGTERM/SIGINT stops the worker from taking new jobs and lets
 	// the running ones finish; ctx is only cancelled by a second signal or
@@ -201,6 +221,7 @@ func main() {
 		MaxJobs:     cfg.MaxJobs,
 		MaxTime:     cfg.MaxTime,
 		Sleep:       cfg.Sleep,
+		Cache:       cacheStore,
 	})
 
 	go shutdownOnSignal(signals, worker.Stop, cancel, drainFor, logger)

@@ -49,7 +49,7 @@ Jobs run by Go workers aren't tracked by Horizon: no throughput, runtime or rece
 
 ### Queue pausing and `queue:restart`
 
-A Go worker doesn't watch Laravel's restart signal or the pause flags added in Laravel 12. Restart Go workers through your process manager.
+A Go worker follows both once you give it your app's cache. It reads the `redis` and `database` cache stores only. A cache on `file`, `memcached` or `dynamodb` is out of reach, and so is a phpredis connection with its own serializer or compression. See [restart and pause](/docs/workers/#restart-and-pause).
 
 ### One queue per worker
 
