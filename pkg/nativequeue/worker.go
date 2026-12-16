@@ -2,8 +2,10 @@ package nativequeue
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"runtime/debug"
 	"time"
 
@@ -32,24 +34,31 @@ type WorkerOptions struct {
 	// Failed is called after a job that failed for good is deleted. A job
 	// that ran but whose chain can't continue fails with ErrChain.
 	Failed func(ctx context.Context, job *Job, err error)
+	// Batches is where the frameworks keep batches. Without it, a batch's
+	// job and a chain that continues with a batch fail with ErrNoBatches.
+	Batches *Batches
+	// Logger logs the failures of callbacks and of recording a failed job
+	// in its batch. Nil means slog.Default().
+	Logger *slog.Logger
 }
 
 type Worker struct {
 	q         *Queue
 	opts      WorkerOptions
 	handlers  map[string]Handler
+	callbacks map[string]Callback
 	heartbeat time.Duration
 }
 
 func NewWorker(q *Queue, opts WorkerOptions) *Worker {
-	return &Worker{q: q, opts: opts, handlers: map[string]Handler{}, heartbeat: Heartbeat}
+	return &Worker{q: q, opts: opts, handlers: map[string]Handler{}, callbacks: map[string]Callback{}, heartbeat: Heartbeat}
 }
 
 // Register runs jobs named name with h.
 func (w *Worker) Register(name string, h Handler) { w.handlers[name] = h }
 
 // Run processes jobs one at a time until ctx is canceled. It returns the
-// first Redis error. A job already running finishes and is settled.
+// first Redis or database error. A job already running finishes and is settled.
 func (w *Worker) Run(ctx context.Context) error {
 	for ctx.Err() == nil {
 		job, err := w.q.Reserve(ctx, w.opts.Queues...)
@@ -77,16 +86,33 @@ func (w *Worker) process(ctx context.Context, job *Job, readErr error) error {
 	settle := context.WithoutCancel(ctx)
 	tries := max(w.opts.Tries, 1)
 	handler, ok := w.handlers[job.Name]
+	var s stored
 	err := readErr
+	if err == nil {
+		if err = json.Unmarshal(job.Payload, &s); err != nil {
+			err = chainError(job, err)
+		}
+	}
 	switch {
 	case err != nil:
 	case job.Attempts > tries:
 		err = fmt.Errorf("%s: %w", job.Name, ErrMaxAttemptsExceeded)
 	case !ok:
 		err = fmt.Errorf("%w: %s", ErrUnknownJob, job.Name)
+	case s.Batch != "" && w.opts.Batches == nil:
+		err = fmt.Errorf("%w: %s is in the batch %s", ErrNoBatches, job.Name, s.Batch)
 	default:
+		if s.Batch != "" {
+			cancelled, err := w.opts.Batches.cancelled(settle, s.Batch)
+			if err != nil {
+				return err
+			}
+			if cancelled {
+				return w.skip(settle, job, &s)
+			}
+		}
 		if err = w.run(ctx, job, handler); err == nil {
-			if err = job.dispatchNext(settle); err == nil {
+			if err = w.continueChain(settle, job, &s); err == nil {
 				_, err = job.Delete(settle)
 			}
 			if !errors.Is(err, ErrChain) {
@@ -101,8 +127,11 @@ func (w *Worker) process(ctx context.Context, job *Job, readErr error) error {
 	}
 
 	held, deleteErr := job.Delete(settle)
-	if held && w.opts.Failed != nil {
-		w.opts.Failed(settle, job, err)
+	if held {
+		w.failChainAndBatch(settle, job, &s, err)
+		if w.opts.Failed != nil {
+			w.opts.Failed(settle, job, err)
+		}
 	}
 
 	return deleteErr
@@ -143,4 +172,12 @@ func (w *Worker) backoff(attempt int) time.Duration {
 	}
 
 	return w.opts.Backoff[min(max(attempt-1, 0), len(w.opts.Backoff)-1)]
+}
+
+func (w *Worker) logger() *slog.Logger {
+	if w.opts.Logger != nil {
+		return w.opts.Logger
+	}
+
+	return slog.Default()
 }

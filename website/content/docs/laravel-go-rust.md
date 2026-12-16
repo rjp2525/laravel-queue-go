@@ -65,6 +65,28 @@ The worker follows the frameworks' rules:
 
 `Run` handles one job at a time until `ctx` is canceled. A job that's running finishes and is settled first. Run more workers for more throughput.
 
+### Batches
+
+Laravel Go and Laravel Rust keep batches in the app's database, in the `job_batches` and `job_batch_jobs` tables they both create. Pass that database and the worker runs batches like the frameworks do:
+
+```go
+batches, err := nativequeue.NewBatches(db, "", "", dialect.Auto) // empty names mean the default tables
+w := nativequeue.NewWorker(q, nativequeue.WorkerOptions{Queues: []string{"default"}, Batches: batches})
+w.RegisterCallback("app/jobs.ImportFinished", func(ctx context.Context, call *nativequeue.Call) error {
+    slog.Info("batch callback", "method", call.Method, "batch", call.Batch.ID, "error", call.Err)
+    return nil
+})
+```
+
+- A chain that goes on to a batch stores the batch and dispatches its jobs. The rest of the chain waits in the batch's options until the batch finishes.
+- A batch's job is recorded as succeeded, failed or skipped. It's skipped without running when its batch was cancelled. A failure cancels the batch unless it allows failures.
+- The job that finishes a batch calls its `then`, `catch` and `finally` callbacks, then continues the chain after it.
+- A chain's `catch` callbacks run when one of its jobs fails for good. `call.Batch` is nil for those.
+
+The frameworks store a callback as its name and data, so register a `Callback` under that name: the `JobName` in Laravel Go or the `#[callback(name = "..")]` in Laravel Rust. Like the frameworks, the worker calls callbacks in place and doesn't retry them. It logs their errors to `WorkerOptions.Logger`.
+
+The two frameworks keep the rest of a chain in different places in a batch's options. Laravel Go uses `next` and Laravel Rust uses `continuation`. The worker writes the one that matches the chain's shape, so a framework worker can finish a batch the Go worker started and the other way round.
+
 ### Without the worker
 
 `Reserve`, `Renew`, `Delete` and `Release` are there if you want your own loop:
@@ -103,8 +125,9 @@ The Lua scripts match the frameworks', so a Go worker from this package, a Larav
 
 ## Limits
 
-- The frameworks also write `context`, `hidden_context`, `trace` and `batch`. This package doesn't read them, but `job.Payload` has them and a release never touches them.
-- The worker continues chains from both frameworks, and the next job keeps the `context`, `hidden_context` and `group`. A chain that goes on to a batch fails the job with `ErrChain`, since this package doesn't dispatch batches. The worker doesn't update a batch either.
+- The frameworks also write `context`, `hidden_context` and `trace`. This package doesn't read them, but `job.Payload` has them and a release never touches them.
+- The worker continues chains and batches from both frameworks, and the next job keeps the `context`, `hidden_context` and `group`. A batch's job and a chain that goes on to a batch need `Batches`. Without it they fail with `ErrNoBatches`.
+- A handler can't add jobs to its chain or batch or cancel its batch, and there's no way to retry a batch's failed jobs from Go. Do those from the app.
 - Failed jobs aren't written to the app's `failed_jobs` table. Use `Failed`.
 - `Tries` and `Backoff` are per worker, not per job. A job's own `JobOptions` aren't read. There's no per-job timeout either.
 - Laravel 13's PHP queue uses the same `queues:{name}` keys. Don't give a PHP queue and a Laravel Go or Rust queue the same name on the same database.
