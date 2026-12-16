@@ -72,8 +72,13 @@ type WorkerOptions struct {
 
 	// Cache is the Laravel app's cache store. With it the worker stops after
 	// "php artisan queue:restart" and does not take jobs from a queue paused
-	// with "queue:pause", like queue:work.
+	// with "queue:pause", like queue:work. It also releases the lock of a
+	// ShouldBeUnique job once the job is done with.
 	Cache cache.Store
+	// UniqueUntilProcessing lists the job classes that implement
+	// ShouldBeUniqueUntilProcessing, whose lock is released before the
+	// handler runs. The payload doesn't say which ones do.
+	UniqueUntilProcessing []string
 }
 
 type DispatchOptions struct {

@@ -90,6 +90,27 @@ The connection in `redis:default` is the worker's connection name, `redis` unles
 
 `cfg.CachePrefix` follows Laravel's default, a slug of `APP_NAME` plus `-cache-` (or `_cache_` before Laravel 12). If it doesn't match, ask the app: `php artisan tinker --execute="echo config('cache.prefix');"`.
 
+## Unique jobs
+
+When Laravel dispatches a `ShouldBeUnique` job it takes a lock in the cache and writes the lock's key into the job (Laravel 11 and up) along with its owner (Laravel 13). A worker with the cache releases that lock when it's done with the job, like `queue:work`:
+
+- after the handler succeeds
+- when the job fails for good, but not while it's being retried
+
+Nothing to configure for that. `ShouldBeUniqueUntilProcessing` is different: its lock goes *before* the handler runs, so the job can be queued again while it's running. The payload doesn't say which jobs implement it, so list them:
+
+```go
+worker := mgr.Worker(queue.WorkerOptions{
+    Queue:                 "default",
+    Cache:                 store,
+    UniqueUntilProcessing: []string{`App\Jobs\RebuildSearchIndex`},
+})
+```
+
+With a recorded owner only that owner's lock is released, so a lock a newer dispatch took is safe. Laravel 11 and 12 record no owner and the lock is released whoever holds it. A retry of an until-processing job without an owner leaves the lock alone, as Laravel 13 does.
+
+The lock is released in the store you gave the worker. A job whose `uniqueVia()` picks another store keeps its lock until `uniqueFor` runs out.
+
 ## Concurrency
 
 With `Concurrency: 8` the worker runs up to eight handlers at once, each in its own goroutine. It only reserves a job when a slot is free, so a worker never holds more jobs than it can run. Handlers must be safe to run concurrently with each other.

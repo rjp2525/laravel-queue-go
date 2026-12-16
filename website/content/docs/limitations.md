@@ -35,9 +35,11 @@ Chains dispatched from Go work. A Go worker does not automatically dispatch the 
 
 ### `ShouldBeUnique`
 
-Laravel takes a lock when it dispatches a unique job and releases it when the job has been processed *by a Laravel worker*. If a Go worker processes the job, that lock is not released and stays until its `uniqueFor` expires. During that time, dispatching the same job again is silently skipped.
+Laravel takes a lock when it dispatches a unique job. A Go worker with your app's cache releases it like a Laravel worker would. List your `ShouldBeUniqueUntilProcessing` classes in `WorkerOptions.UniqueUntilProcessing`. See [unique jobs](/docs/workers/#unique-jobs).
 
-If Go handles a unique job, give it a short `uniqueFor`. Or drop `ShouldBeUnique` and deduplicate in the handler.
+Without a cache, or for a job dispatched by Laravel 10 or with `uniqueVia()` pointing at another store, the lock stays until its `uniqueFor` expires. During that time dispatching the same job again is silently skipped. Give those jobs a short `uniqueFor`.
+
+Jobs dispatched from Go don't take the lock at all. See [dispatching](/docs/dispatching/).
 
 ### Job middleware defined in PHP
 
