@@ -46,15 +46,15 @@ func encodeValue(b *strings.Builder, v any) error {
 	case int64:
 		writeInt(b, val)
 	case uint:
-		writeUint(b, uint64(val))
+		return writeUint(b, uint64(val))
 	case uint8:
-		writeUint(b, uint64(val))
+		writeInt(b, int64(val))
 	case uint16:
-		writeUint(b, uint64(val))
+		writeInt(b, int64(val))
 	case uint32:
-		writeUint(b, uint64(val))
+		writeInt(b, int64(val))
 	case uint64:
-		writeUint(b, val)
+		return writeUint(b, val)
 	case float32:
 		encodeFloat(b, float64(val))
 	case float64:
@@ -111,10 +111,24 @@ func writeInt(b *strings.Builder, val int64) {
 	b.WriteByte(';')
 }
 
-func writeUint(b *strings.Builder, val uint64) {
-	b.WriteString("i:")
-	b.WriteString(strconv.FormatUint(val, 10))
-	b.WriteByte(';')
+// encodeKey writes an array key as PHP stores it: a decimal string that
+// fits in an int is an int key (ZEND_HANDLE_NUMERIC_STR).
+func encodeKey(b *strings.Builder, key string) {
+	if n, err := strconv.ParseInt(key, 10, 64); err == nil && strconv.FormatInt(n, 10) == key {
+		writeInt(b, n)
+		return
+	}
+	encodeString(b, key)
+}
+
+// writeUint rejects values above PHP_INT_MAX, which unserialize() would
+// clamp to PHP_INT_MAX.
+func writeUint(b *strings.Builder, val uint64) error {
+	if val > math.MaxInt64 {
+		return fmt.Errorf("phpserialize: %d overflows a PHP int", val)
+	}
+	writeInt(b, int64(val))
+	return nil
 }
 
 func encodeFloat(b *strings.Builder, val float64) {
@@ -126,9 +140,30 @@ func encodeFloat(b *strings.Builder, val float64) {
 	} else if math.IsNaN(val) {
 		b.WriteString("NAN")
 	} else {
-		b.WriteString(strconv.FormatFloat(val, 'f', -1, 64))
+		b.WriteString(formatFloat(val))
 	}
 	b.WriteByte(';')
+}
+
+// formatFloat is php-src's zend_gcvt with serialize_precision -1: the
+// shortest round-trip digits, in E notation when the decimal point falls
+// more than 17 digits right or more than 3 digits left of the first one.
+func formatFloat(val float64) string {
+	e := strconv.FormatFloat(val, 'e', -1, 64)
+	mantissa, exp, _ := strings.Cut(e, "e")
+	decpt, _ := strconv.Atoi(exp)
+	decpt++
+	if decpt <= 17 && decpt >= -3 {
+		return strconv.FormatFloat(val, 'f', -1, 64)
+	}
+	if !strings.Contains(mantissa, ".") {
+		mantissa += ".0"
+	}
+	sign := "+"
+	if decpt--; decpt < 0 {
+		sign, decpt = "-", -decpt
+	}
+	return mantissa + "E" + sign + strconv.Itoa(decpt)
 }
 
 func encodeString(b *strings.Builder, val string) {
@@ -167,8 +202,11 @@ func encodeMap(b *strings.Builder, val map[string]any) error {
 	b.WriteString("a:")
 	b.WriteString(strconv.Itoa(len(val)))
 	b.WriteString(":{")
-	if err := encodeSortedProperties(b, val); err != nil {
-		return err
+	for _, k := range slices.Sorted(maps.Keys(val)) {
+		encodeKey(b, k)
+		if err := encodeValue(b, val[k]); err != nil {
+			return err
+		}
 	}
 	b.WriteByte('}')
 	return nil
@@ -198,7 +236,7 @@ func encodeArray(b *strings.Builder, arr *Array) error {
 		case int64:
 			writeInt(b, key)
 		case string:
-			encodeString(b, key)
+			encodeKey(b, key)
 		default:
 			return fmt.Errorf("phpserialize: unsupported array key type %T", k)
 		}
