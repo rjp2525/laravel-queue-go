@@ -65,6 +65,22 @@ The worker follows the frameworks' rules:
 
 `Run` handles one job at a time until `ctx` is canceled. A job that's running finishes and is settled first. Run more workers for more throughput.
 
+### Per-job options
+
+`Tries` and `Backoff` on the worker are defaults. `RegisterWith` gives a job its own, like Laravel Go's `JobOptions()` or Laravel Rust's `#[job(...)]`:
+
+```go
+w.RegisterWith("app/jobs.ProcessPodcast", nativequeue.JobOptions{
+    Tries:    3,
+    Backoff:  []time.Duration{10 * time.Second, time.Minute},
+    Timeout:  2 * time.Minute,
+}, handler)
+```
+
+- `Tries` and `Backoff` replace the worker's. Leave them unset to keep the worker's.
+- `Timeout` cancels the handler's `ctx` with `ErrTimeout` as the cause. The attempt fails and is retried like any other failure. The worker waits for the handler to return, as Laravel Go does, so watch `ctx`. Zero means no limit.
+- `RetryFor` is a window from dispatch that replaces `Tries`. A retry whose backoff would end past it fails the job with `ErrRetryFor` wrapping the attempt's error. A job reserved after its window fails without running.
+
 ### Without the worker
 
 `Reserve`, `Renew`, `Delete` and `Release` are there if you want your own loop:
@@ -106,6 +122,7 @@ The Lua scripts match the frameworks', so a Go worker from this package, a Larav
 - The frameworks also write `context`, `hidden_context`, `trace` and `batch`. This package doesn't read them, but `job.Payload` has them and a release never touches them.
 - The worker continues chains from both frameworks, and the next job keeps the `context`, `hidden_context` and `group`. A chain that goes on to a batch fails the job with `ErrChain`, since this package doesn't dispatch batches. The worker doesn't update a batch either.
 - Failed jobs aren't written to the app's `failed_jobs` table. Use `Failed`.
-- `Tries` and `Backoff` are per worker, not per job. A job's own `JobOptions` aren't read. There's no per-job timeout either.
+- A job's options live in the app that defines it, so this package can't read them. Give the same ones to `RegisterWith`. `MaxErrors`, debouncing and the frameworks' 60 second default timeout aren't supported.
+- Laravel Rust drops a job that runs past its timeout right away. A Go handler can't be stopped from outside, so it keeps running until it returns.
 - Laravel 13's PHP queue uses the same `queues:{name}` keys. Don't give a PHP queue and a Laravel Go or Rust queue the same name on the same database.
 - Laravel Go and Laravel Rust write chains differently. Go nests each link as `{"job": {...}}` and Rust writes it flat. Neither framework can read the other's chains, but this package reads both. It copies the rest of the chain as it found it, so the framework that dispatched the chain can still pick it up.

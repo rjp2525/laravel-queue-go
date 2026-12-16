@@ -136,8 +136,9 @@ type Job struct {
 	// read, such as context, trace, chain and batch.
 	Payload []byte
 
-	q      *Queue
-	member string
+	q            *Queue
+	member       string
+	dispatchedAt int64
 }
 
 // Reserve takes the next job from the first of queues that has one, or
@@ -195,7 +196,7 @@ func (q *Queue) take(ctx context.Context, queues []string, woken string) (*Job, 
 		if err := json.Unmarshal(job.Payload, &p); err != nil {
 			return job, fmt.Errorf("nativequeue: job %s on %s can't be read: %w", member, name, err)
 		}
-		job.ID, job.Name, job.Data = p.ID, p.Job, p.Data
+		job.ID, job.Name, job.Data, job.dispatchedAt = p.ID, p.Job, p.Data, p.DispatchedAt
 		if p.Version != payloadVersion {
 			return job, fmt.Errorf("nativequeue: job %s is in payload format %d, which this package can't read", p.Job, p.Version)
 		}

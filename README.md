@@ -559,6 +559,8 @@ w.Register("app/jobs.SendEmail", func(ctx context.Context, job *nativequeue.Job)
     var data struct{ To string `json:"to"` }
     return json.Unmarshal(job.Data, &data)
 })
+// Or give a job its own limits, like JobOptions() in Laravel Go or #[job(...)] in Laravel Rust.
+w.RegisterWith("app/jobs.ProcessPodcast", nativequeue.JobOptions{Tries: 5, Timeout: 2 * time.Minute}, handler)
 err = w.Run(ctx)
 ```
 

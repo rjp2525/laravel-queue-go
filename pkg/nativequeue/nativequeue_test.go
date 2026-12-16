@@ -51,9 +51,9 @@ func TestKeysAreUnprefixedAndHashTagged(t *testing.T) {
 }
 
 func TestBackoffFollowsTheDelaysAndRepeatsTheLast(t *testing.T) {
-	w := NewWorker(nil, WorkerOptions{Backoff: []time.Duration{10 * time.Second, time.Minute}})
-	assert.Equal(t, 10*time.Second, w.backoff(1))
-	assert.Equal(t, time.Minute, w.backoff(2))
-	assert.Equal(t, time.Minute, w.backoff(5))
-	assert.Zero(t, NewWorker(nil, WorkerOptions{}).backoff(3))
+	o := JobOptions{Backoff: []time.Duration{10 * time.Second, time.Minute}}
+	assert.Equal(t, 10*time.Second, o.backoff(1))
+	assert.Equal(t, time.Minute, o.backoff(2))
+	assert.Equal(t, time.Minute, o.backoff(5))
+	assert.Zero(t, JobOptions{}.backoff(3))
 }
