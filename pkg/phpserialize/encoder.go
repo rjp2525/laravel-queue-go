@@ -189,16 +189,6 @@ func encodeSlice(b *strings.Builder, val []any) error {
 	return nil
 }
 
-func encodeSortedProperties(b *strings.Builder, properties map[string]any) error {
-	for _, k := range slices.Sorted(maps.Keys(properties)) {
-		encodeString(b, k)
-		if err := encodeValue(b, properties[k]); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func encodeMap(b *strings.Builder, val map[string]any) error {
 	b.WriteString("a:")
 	b.WriteString(strconv.Itoa(len(val)))
