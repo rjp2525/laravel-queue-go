@@ -27,6 +27,7 @@ type Job struct {
 	format  CommandFormat
 	driver  Driver
 	ctx     context.Context
+	enc     *Encrypter
 }
 
 // ParseJob decodes a popped job. It reads the reserved payload, so Attempts
@@ -60,6 +61,7 @@ func parseJob(ctx context.Context, raw *RawJob, driver Driver, enc *Encrypter) (
 		data:    data,
 		format:  format,
 		driver:  driver,
+		enc:     enc,
 		// Delete and Release must still reach the driver when ctx is
 		// cancelled during shutdown, or a finished job stays reserved and
 		// runs again after retry_after.

@@ -545,7 +545,7 @@ The worker renews each job's lease while it runs and settles it the way the fram
 
 ## Known limitations
 
-- **Closures**: PHP closure-based jobs cannot be deserialized in Go. Only class-based jobs work.
+- **Closures**: Go can't run a queued closure's PHP code. `job.Closure()` reads its code and `use` variables after checking Laravel's signature, and a closure named with `->name('ship-order')` goes to the handler registered as `ship-order`.
 - **Service container**: Laravel's IoC container is not available in Go. Handle dependency resolution in your handler code.
 - **Custom serializable objects** (`C:` format): Treated as opaque. Properties are not accessible.
 - **Horizon**: Go workers do not report metrics to Laravel Horizon. Use structured logging and your own monitoring.

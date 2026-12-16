@@ -397,6 +397,9 @@ func (w *Worker) fail(ctx context.Context, job *Job, jobErr error, duration time
 }
 
 func (w *Worker) resolveHandler(job *Job) Handler {
+	if h := w.closureHandler(job); h != nil {
+		return h
+	}
 	if h, ok := w.handlers[job.CommandName()]; ok {
 		return h
 	}
