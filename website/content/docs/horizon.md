@@ -62,4 +62,3 @@ If a Horizon write fails, it's logged and the queue operation goes ahead. A job 
 - Go workers don't appear under Horizon's processes or supervisors.
 - Tags are the ones in the payload. Horizon's automatic Eloquent model tags only exist when PHP dispatches.
 - Jobs dispatched from Go are never silenced.
-- When a delayed or released job becomes due, Horizon resets its `delay` field to 0. Go leaves it, so a released job can show as delayed for a moment until a worker reserves it.

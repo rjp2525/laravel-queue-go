@@ -71,7 +71,25 @@ func NewDriver(inner *queue.RedisDriver, client redis.Cmdable, cfg Config) *Driv
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
-	return &Driver{RedisDriver: inner, client: client, cfg: cfg}
+	d := &Driver{RedisDriver: inner, client: client, cfg: cfg}
+	inner.OnMigrated(d.migrated)
+	return d
+}
+
+// migrated is JobsMigrated: MarkJobsAsMigrated, which puts due delayed and
+// released jobs back to pending with no delay.
+func (d *Driver) migrated(ctx context.Context, payloads []string) {
+	now := microtime()
+	ctx = context.WithoutCancel(ctx)
+	_, err := d.client.Pipelined(ctx, func(pipe redis.Pipeliner) error {
+		for _, p := range payloads {
+			if j, ok := parse(p); ok {
+				pipe.HSet(ctx, d.key(j.id()), "status", "pending", "payload", p, "updated_at", now, "delay", 0)
+			}
+		}
+		return nil
+	})
+	d.check(err)
 }
 
 // Listen records completed and failed jobs from the worker's events, like
