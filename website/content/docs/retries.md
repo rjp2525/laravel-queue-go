@@ -109,6 +109,14 @@ if errors.Is(err, sql.ErrNoRows) {
 }
 ```
 
-## What isn't enforced
+## Max exceptions
 
-`$maxExceptions` is read from the payload but not applied. Laravel keeps that counter in the application cache, which a Go worker has no access to. Use `$tries` instead.
+`$maxExceptions` fails a job after that many exceptions, even with tries left. Releases from middleware don't count. Laravel keeps the count in the app's cache under `job-exceptions:{uuid}` for a day, so the worker needs the [cache](/docs/workers/#restart-and-pause) to enforce it:
+
+```go
+worker := mgr.Worker(queue.WorkerOptions{Queue: "default", Cache: store})
+```
+
+Go and PHP workers share the count. A job that threw once in `queue:work` and once in Go has thrown twice. Without a cache the value is read from the payload and ignored.
+
+Laravel 13's `$countCrashesAsExceptions`, which counts a worker dying mid-job as an exception, isn't supported.
