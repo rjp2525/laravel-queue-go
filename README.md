@@ -517,6 +517,32 @@ Detection reads payload keys, so it has limits:
 - An app can add its own keys with `Queue::createPayloadUsing`. Early 12.x / 13.x releases may predate the keys that identify them. Pin the version if detection gets it wrong.
 - The Redis prefix and the cluster key layout cannot be detected from a queue that has not been found yet. On Redis Cluster with Laravel 13, set `LaravelVersion: queue.Laravel13` (or `HashTagQueues: true`).
 
+## Laravel Go and Laravel Rust
+
+Laravel Go (`go.laravel.com`) and Laravel Rust (`laravel-rust`) don't use the PHP payload format. They share a JSON format of their own on unprefixed `queues:{name}` keys. `pkg/nativequeue` speaks it, so a Go process can dispatch jobs to those apps and run theirs.
+
+```go
+q := nativequeue.New(redisClient, 5*time.Second)
+
+// Dispatch by job name with JSON data and an optional delay.
+id, err := q.Dispatch(ctx, "default", "app/jobs.SendEmail", map[string]any{"to": "a@b.c"}, 0)
+
+// Run jobs the apps dispatch.
+w := nativequeue.NewWorker(q, nativequeue.WorkerOptions{
+    Queues:  []string{"default"},
+    Tries:   3,
+    Backoff: []time.Duration{10 * time.Second, time.Minute},
+    Failed:  func(ctx context.Context, job *nativequeue.Job, err error) { /* ... */ },
+})
+w.Register("app/jobs.SendEmail", func(ctx context.Context, job *nativequeue.Job) error {
+    var data struct{ To string `json:"to"` }
+    return json.Unmarshal(job.Data, &data)
+})
+err = w.Run(ctx)
+```
+
+The worker renews each job's lease while it runs and settles it the way the frameworks do. A release leaves the payload alone, so `context`, `trace`, `chain` and `batch` survive for a Laravel worker to use. A Go handler doesn't continue chains or update batches. See the [Laravel Go and Rust docs](https://laravel-queue-go.reno.sh/docs/laravel-go-rust/) for job names, the format and the limits.
+
 ## Known limitations
 
 - **Closures**: PHP closure-based jobs cannot be deserialized in Go. Only class-based jobs work.
