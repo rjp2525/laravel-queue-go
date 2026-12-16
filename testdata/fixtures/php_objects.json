@@ -1,0 +1,12 @@
+{
+    "carbon_utc": "O:13:\"Carbon\\Carbon\":3:{s:4:\"date\";s:26:\"2026-12-15 10:30:45.123456\";s:13:\"timezone_type\";i:3;s:8:\"timezone\";s:3:\"UTC\";}",
+    "carbon_ny": "O:13:\"Carbon\\Carbon\":3:{s:4:\"date\";s:26:\"2026-07-04 09:00:00.000000\";s:13:\"timezone_type\";i:3;s:8:\"timezone\";s:16:\"America/New_York\";}",
+    "carbon_immutable_tokyo": "O:22:\"Carbon\\CarbonImmutable\":3:{s:4:\"date\";s:26:\"2026-01-02 03:04:05.500000\";s:13:\"timezone_type\";i:3;s:8:\"timezone\";s:10:\"Asia/Tokyo\";}",
+    "datetime_offset": "O:8:\"DateTime\":3:{s:4:\"date\";s:26:\"2026-03-01 12:00:00.000000\";s:13:\"timezone_type\";i:1;s:8:\"timezone\";s:6:\"+05:30\";}",
+    "datetime_immutable_abbr": "O:17:\"DateTimeImmutable\":3:{s:4:\"date\";s:26:\"2026-03-01 12:00:00.000000\";s:13:\"timezone_type\";i:2;s:8:\"timezone\";s:3:\"EST\";}",
+    "collection": "O:29:\"Illuminate\\Support\\Collection\":2:{s:8:\"\u0000*\u0000items\";a:2:{s:1:\"a\";i:1;s:1:\"b\";a:2:{i:0;i:1;i:1;i:2;}}s:28:\"\u0000*\u0000escapeWhenCastingToString\";b:0;}",
+    "eloquent_collection": "O:39:\"Illuminate\\Database\\Eloquent\\Collection\":2:{s:8:\"\u0000*\u0000items\";a:3:{i:0;i:1;i:1;i:2;i:2;i:3;}s:28:\"\u0000*\u0000escapeWhenCastingToString\";b:0;}",
+    "serializable_nested": "C:3:\"Box\":153:{a:2:{s:1:\"k\";s:1:\"v\";s:4:\"when\";O:13:\"Carbon\\Carbon\":3:{s:4:\"date\";s:26:\"2026-12-15 00:00:00.000000\";s:13:\"timezone_type\";i:3;s:8:\"timezone\";s:3:\"UTC\";}}}",
+    "serializable_raw": "C:5:\"Token\":9:{v1|abc{}\"}",
+    "serializable_shared_ref": "a:3:{i:0;O:8:\"stdClass\":1:{s:2:\"id\";i:7;}i:1;C:3:\"Box\":4:{r:2;}i:2;C:3:\"Box\":26:{C:3:\"Box\":11:{s:4:\"deep\";}}}"
+}

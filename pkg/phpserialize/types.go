@@ -9,8 +9,22 @@ type Object struct {
 	ClassName  string
 	Properties map[string]any
 
+	// Serializable is set for an object PHP wrote with the Serializable
+	// interface (C:). Such an object has no Properties.
+	Serializable *Serializable
+
 	// mangled maps a bare name to PHP's "\0Class\0name" or "\0*\0name".
 	mangled map[string]string
+}
+
+// Serializable is the payload of a C: object, the string its class's
+// serialize() method returned. Encode writes Data back unchanged.
+type Serializable struct {
+	Data string
+	// Value is Data decoded when Data is a single serialized PHP value, as it
+	// is for classes that call serialize() inside serialize(). It is nil
+	// otherwise.
+	Value any
 }
 
 type Array struct {
