@@ -190,6 +190,25 @@ d := queue.NewDispatcher(driver,
 
 When consuming, the worker auto-detects the format. No configuration needed.
 
+### Encrypted jobs (`ShouldBeEncrypted`)
+
+Laravel encrypts the command of a `ShouldBeEncrypted` job with your `APP_KEY`. Give the worker the same key and cipher and it decrypts them before your handler runs. Keys in `APP_PREVIOUS_KEYS` are tried too.
+
+```go
+cfg := config.FromEnv()
+enc, err := queue.NewEncrypter(cfg.AppKey, "AES-256-CBC", cfg.AppPreviousKeys...)
+
+worker := mgr.Worker(queue.WorkerOptions{Queue: "default", Encrypter: enc})
+```
+
+The cipher is `config('app.cipher')`. Laravel ships `AES-256-CBC` and also accepts `AES-128-CBC`, `AES-128-GCM` and `AES-256-GCM`. A job no key can decrypt is failed and lands in `failed_jobs`, like it would in Laravel.
+
+To dispatch encrypted jobs, pass the encrypter to a dispatcher. Every command it writes is encrypted:
+
+```go
+d := queue.NewDispatcher(driver, queue.WithEncrypter(enc))
+```
+
 ### Dispatcher
 
 ```go
@@ -415,6 +434,8 @@ All settings can be loaded from environment variables. The loader also understan
 | `DATABASE_URL` | (empty) | Database DSN for failed jobs |
 | `LARAVEL_VERSION` | `auto` | Laravel major version sharing the queue (`10`-`13` or `auto`) |
 | `APP_NAME` | (empty) | Laravel `APP_NAME`. Used to derive the Redis prefix when `REDIS_PREFIX` is unset |
+| `APP_KEY` | (empty) | Laravel `APP_KEY`, for `queue.NewEncrypter` |
+| `APP_PREVIOUS_KEYS` | (empty) | Comma separated old keys, tried when decrypting |
 
 ```go
 import "github.com/rjp2525/laravel-queue-go/v2/pkg/config"
@@ -498,7 +519,6 @@ Detection reads payload keys, so it has limits:
 
 ## Known limitations
 
-- **ShouldBeEncrypted**: Encrypted job payloads are not supported. Jobs must be dispatched without encryption.
 - **Closures**: PHP closure-based jobs cannot be deserialized in Go. Only class-based jobs work.
 - **Service container**: Laravel's IoC container is not available in Go. Handle dependency resolution in your handler code.
 - **Custom serializable objects** (`C:` format): Treated as opaque. Properties are not accessible.

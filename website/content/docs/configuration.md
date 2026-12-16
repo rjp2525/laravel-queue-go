@@ -80,6 +80,8 @@ worker := mgr.Worker(queue.WorkerOptions{
 | `REDIS_DB` | `0` | |
 | `REDIS_PREFIX` | derived | See below |
 | `APP_NAME` | | Used to derive the prefix |
+| `APP_KEY` | | For decrypting [encrypted jobs](/docs/workers/#encrypted-jobs) |
+| `APP_PREVIOUS_KEYS` | | Comma separated. Tried after `APP_KEY` |
 | `LARAVEL_VERSION` | `auto` | `10`, `11`, `12`, `13` or `auto` |
 | `QUEUE_NAME` | `default` | Falls back to Laravel's `REDIS_QUEUE` |
 | `QUEUE_RETRY_AFTER` | `90s` | Falls back to `REDIS_QUEUE_RETRY_AFTER` |

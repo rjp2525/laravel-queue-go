@@ -12,10 +12,11 @@ import (
 )
 
 type Dispatcher struct {
-	driver  Driver
-	queue   string
-	format  CommandFormat
-	version LaravelVersion
+	driver    Driver
+	queue     string
+	format    CommandFormat
+	version   LaravelVersion
+	encrypter *Encrypter
 
 	// Result of auto-detection, see laravelVersion.
 	detectMu   sync.Mutex
@@ -80,6 +81,13 @@ func WithDefaultQueue(queue string) DispatcherOption {
 // for the data.command field. Use FormatJSON for Go-to-Go workers or custom setups.
 func WithCommandFormat(f CommandFormat) DispatcherOption {
 	return func(d *Dispatcher) { d.format = f }
+}
+
+// WithEncrypter encrypts every dispatched command, as Laravel does for jobs
+// that implement ShouldBeEncrypted. Chained jobs inside it stay plain, as in
+// Laravel.
+func WithEncrypter(e *Encrypter) DispatcherOption {
+	return func(d *Dispatcher) { d.encrypter = e }
 }
 
 func NewDispatcher(driver Driver, opts ...DispatcherOption) *Dispatcher {
@@ -152,6 +160,9 @@ func (d *Dispatcher) DispatchWithOptions(ctx context.Context, dopts DispatchOpti
 			return fmt.Errorf("inject chain: %w", err)
 		}
 	}
+	if err := d.encrypt(payload); err != nil {
+		return err
+	}
 
 	data, err := json.Marshal(payload)
 	if err != nil {
@@ -177,6 +188,9 @@ func (d *Dispatcher) dispatch(ctx context.Context, jobName string, args map[stri
 		defaults = append(defaults, WithDelay(delay))
 	}
 	payload := NewPayload(jobName, command, append(defaults, opts...)...)
+	if err := d.encrypt(payload); err != nil {
+		return err
+	}
 
 	data, err := json.Marshal(payload)
 	if err != nil {
@@ -189,6 +203,18 @@ func (d *Dispatcher) dispatch(ctx context.Context, jobName string, args map[stri
 		_, err = d.driver.Push(ctx, d.queue, data)
 	}
 	return err
+}
+
+func (d *Dispatcher) encrypt(p *LaravelPayload) error {
+	if d.encrypter == nil {
+		return nil
+	}
+	command, err := d.encrypter.encryptCommand(p.Data.Command)
+	if err != nil {
+		return fmt.Errorf("encrypt command: %w", err)
+	}
+	p.Data.Command = command
+	return nil
 }
 
 func (d *Dispatcher) marshalCommand(jobName string, args map[string]any) (string, error) {

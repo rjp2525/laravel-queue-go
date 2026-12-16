@@ -11,10 +11,6 @@ Better to read this page now than to discover it in production.
 
 Only Laravel's `redis` queue connection. `database`, `sqs`, `beanstalkd` and `sync` use different mechanics entirely.
 
-### Encrypted jobs
-
-Jobs that implement `ShouldBeEncrypted` are encrypted with your `APP_KEY`. A Go worker can't read them. Remove the interface from jobs Go should handle. Keep secrets out of the payload. Pass an ID and look the secret up.
-
 ### Queued closures
 
 `dispatch(function () { ... })` serializes PHP code. Go can't run it. Use a job class.

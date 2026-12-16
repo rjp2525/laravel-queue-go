@@ -45,6 +45,10 @@ type Config struct {
 	// AppName is the Laravel APP_NAME, used to derive RedisPrefix when
 	// REDIS_PREFIX is not set.
 	AppName string
+	// AppKey and AppPreviousKeys are APP_KEY and the comma separated
+	// APP_PREVIOUS_KEYS, for queue.NewEncrypter.
+	AppKey          string
+	AppPreviousKeys []string
 }
 
 func DefaultConfig() *Config {
@@ -112,6 +116,12 @@ func FromEnv() *Config {
 		}
 	}
 	c.AppName = os.Getenv("APP_NAME")
+	c.AppKey = envValue("APP_KEY")
+	for k := range strings.SplitSeq(envValue("APP_PREVIOUS_KEYS"), ",") {
+		if k != "" {
+			c.AppPreviousKeys = append(c.AppPreviousKeys, k)
+		}
+	}
 
 	// Without an explicit REDIS_PREFIX, use the prefix Laravel itself derives
 	// from APP_NAME: "{slug}_database_" on Laravel 10/11, "{slug}-database-"
