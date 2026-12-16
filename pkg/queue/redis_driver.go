@@ -324,8 +324,8 @@ func DiscoverQueues(ctx context.Context, client redis.Cmdable) ([]QueueLocation,
 
 	scan := func(ctx context.Context, c redis.Cmdable) error {
 		iter := c.Scan(ctx, 0, "*queues:*", 1000).Iterator()
-		for iter.Next(ctx) {
-			if loc, ok := parseQueueKey(iter.Val()); ok {
+		for key := range iter.Vals(ctx) {
+			if loc, ok := parseQueueKey(key); ok {
 				seen[loc] = struct{}{}
 			}
 		}
