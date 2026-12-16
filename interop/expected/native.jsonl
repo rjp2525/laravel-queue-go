@@ -1,0 +1,4 @@
+{"data":{"message":"hello","count":42,"flag":true,"missing":null},"job":"simple"}
+{"data":{"name":"Zoë 😀","ints":[1,-2,9223372036854775807,-9223372036854775808],"floats":[0.1,1e+25,0.00001,3,-0.25],"tags":{"a":"1","b":"2"},"items":[{"sku":"A-1","qty":2},{"sku":"B-2","qty":0}],"meta":{"deep":{"list":[1,"two",null,true]}}},"job":"nested"}
+{"data":{"attempts":2,"key":"flaky-1"},"job":"flaky"}
+{"data":{"message":"delayed","count":7,"flag":false,"missing":null},"job":"simple"}
