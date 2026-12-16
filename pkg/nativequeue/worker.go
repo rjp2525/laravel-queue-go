@@ -40,6 +40,9 @@ type WorkerOptions struct {
 	// Failed is called after a job that failed for good is deleted. A job
 	// that ran but whose chain can't continue fails with ErrChain.
 	Failed func(ctx context.Context, job *Job, err error)
+	// FailedJobs, when set, keeps each job that failed for good in the
+	// app's failed jobs table before Failed is called.
+	FailedJobs *FailedJobs
 }
 
 // JobOptions are a job's own limits, like Laravel Go's queue.Options and
@@ -96,8 +99,14 @@ func (w *Worker) defaults(opts JobOptions) JobOptions {
 }
 
 // Run processes jobs one at a time until ctx is canceled. It returns the
-// first Redis error. A job already running finishes and is settled.
+// first Redis error or the first failed job it couldn't write to
+// FailedJobs. A job already running finishes and is settled.
 func (w *Worker) Run(ctx context.Context) error {
+	if w.opts.FailedJobs != nil {
+		if err := w.opts.FailedJobs.validate(); err != nil {
+			return err
+		}
+	}
 	for ctx.Err() == nil {
 		job, err := w.q.Reserve(ctx, w.opts.Queues...)
 		switch {
@@ -157,12 +166,15 @@ func (w *Worker) process(ctx context.Context, job *Job, readErr error) error {
 		}
 	}
 
-	held, deleteErr := job.Delete(settle)
+	held, settleErr := job.Delete(settle)
+	if held && w.opts.FailedJobs != nil {
+		settleErr = w.opts.FailedJobs.record(settle, job, err)
+	}
 	if held && w.opts.Failed != nil {
 		w.opts.Failed(settle, job, err)
 	}
 
-	return deleteErr
+	return settleErr
 }
 
 // run calls h, renewing the job's lease until it returns. Like Laravel Go,

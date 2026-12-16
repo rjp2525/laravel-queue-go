@@ -81,6 +81,25 @@ w.RegisterWith("app/jobs.ProcessPodcast", nativequeue.JobOptions{
 - `Timeout` cancels the handler's `ctx` with `ErrTimeout` as the cause. The attempt fails and is retried like any other failure. The worker waits for the handler to return, as Laravel Go does, so watch `ctx`. Zero means no limit.
 - `RetryFor` is a window from dispatch that replaces `Tries`. A retry whose backoff would end past it fails the job with `ErrRetryFor` wrapping the attempt's error. A job reserved after its window fails without running.
 
+### Failed jobs
+
+Give the worker the app's database and it writes each job that fails for good to the `failed_jobs` table, like Laravel Go and Laravel Rust do. The app's `queue:failed` lists it and `queue:retry` runs it again:
+
+```go
+db, err := sql.Open("pgx", os.Getenv("DATABASE_URL"))
+// ...
+w := nativequeue.NewWorker(q, nativequeue.WorkerOptions{
+    Queues:     []string{"default"},
+    FailedJobs: &nativequeue.FailedJobs{DB: db, Connection: "redis"},
+})
+```
+
+- `Connection` is the app's name for the queue connection the worker reads. `queue:retry` pushes the job back on it. It defaults to `redis`.
+- `Table` defaults to `failed_jobs`. The dialect is detected from the driver. Set `Dialect` when the driver is wrapped.
+- MySQL, PostgreSQL and SQLite work, the databases the frameworks support.
+- A row for the same job ID is replaced, `failed_at` is UTC and the payload is stored as it was in Redis.
+- `Failed` is still called after the row is written. If the row can't be written, `Run` returns the error.
+
 ### Without the worker
 
 `Reserve`, `Renew`, `Delete` and `Release` are there if you want your own loop:
@@ -121,7 +140,7 @@ The Lua scripts match the frameworks', so a Go worker from this package, a Larav
 
 - The frameworks also write `context`, `hidden_context`, `trace` and `batch`. This package doesn't read them, but `job.Payload` has them and a release never touches them.
 - The worker continues chains from both frameworks, and the next job keeps the `context`, `hidden_context` and `group`. A chain that goes on to a batch fails the job with `ErrChain`, since this package doesn't dispatch batches. The worker doesn't update a batch either.
-- Failed jobs aren't written to the app's `failed_jobs` table. Use `Failed`.
+- Failed jobs are written only when `FailedJobs` is set. A table name with a schema, such as `queue.failed_jobs`, isn't accepted.
 - A job's options live in the app that defines it, so this package can't read them. Give the same ones to `RegisterWith`. `MaxErrors`, debouncing and the frameworks' 60 second default timeout aren't supported.
 - Laravel Rust drops a job that runs past its timeout right away. A Go handler can't be stopped from outside, so it keeps running until it returns.
 - Laravel 13's PHP queue uses the same `queues:{name}` keys. Don't give a PHP queue and a Laravel Go or Rust queue the same name on the same database.
