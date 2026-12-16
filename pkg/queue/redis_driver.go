@@ -28,6 +28,7 @@ type RedisDriver struct {
 	lastMigratedAt map[string]time.Time
 
 	secondaryQueueHadJob atomic.Bool
+	onMigrated           func(ctx context.Context, payloads []string)
 }
 
 type RedisDriverConfig struct {
@@ -281,10 +282,24 @@ func (d *RedisDriver) MigrateExpiredJobs(ctx context.Context, queue string) erro
 }
 
 func (d *RedisDriver) migrateFrom(ctx context.Context, from, to, notify string, now float64) error {
-	return luaMigrate.Run(ctx, d.client,
-		[]string{from, to, notify},
-		now, d.batchSize,
-	).Err()
+	if d.onMigrated == nil {
+		return luaMigrate.Run(ctx, d.client, []string{from, to, notify}, now, d.batchSize, 0).Err()
+	}
+	moved, err := luaMigrate.Run(ctx, d.client, []string{from, to, notify}, now, d.batchSize, 1).StringSlice()
+	if err != nil {
+		return err
+	}
+	if len(moved) > 0 {
+		d.onMigrated(ctx, moved)
+	}
+	return nil
+}
+
+// OnMigrated calls fn with the payloads of delayed and expired reserved jobs
+// each time they're moved back to the ready list, like Laravel's
+// JobsMigrated event. Set it before the driver is used.
+func (d *RedisDriver) OnMigrated(fn func(ctx context.Context, payloads []string)) {
+	d.onMigrated = fn
 }
 
 // DetectLaravelVersion returns the configured LaravelVersion, or, when that

@@ -25,6 +25,9 @@ type Event struct {
 	Duration   time.Duration
 	Error      error
 	Connection string
+	// Payload is the job's reserved payload JSON, with this run's attempt
+	// counted. Empty when the payload could not be parsed.
+	Payload string
 }
 
 type Listener func(Event)

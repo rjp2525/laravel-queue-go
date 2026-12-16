@@ -524,6 +524,20 @@ Detection reads payload keys, so it has limits:
 - An app can add its own keys with `Queue::createPayloadUsing`. Early 12.x / 13.x releases may predate the keys that identify them. Pin the version if detection gets it wrong.
 - The Redis prefix and the cluster key layout cannot be detected from a queue that has not been found yet. On Redis Cluster with Laravel 13, set `LaravelVersion: queue.Laravel13` (or `HashTagQueues: true`).
 
+## Horizon
+
+`pkg/horizon` writes the records Horizon writes for PHP, so jobs pushed and run by Go show up on the dashboard: recent, pending, completed and failed jobs, throughput and runtime metrics and monitored tags.
+
+```go
+driver := horizon.NewDriver(queue.NewRedisDriver(rdb, queue.RedisDriverConfig{}), rdb, horizon.Config{
+    Prefix: "laravel_horizon:", // config('horizon.prefix')
+})
+mgr := queue.NewManager(driver)
+driver.Listen(mgr)
+```
+
+Keep `php artisan horizon` running somewhere. It trims Horizon's lists and takes the metric snapshots. See the [Horizon docs](https://laravel-queue-go.reno.sh/docs/horizon/) for the config and the limits.
+
 ## Laravel Go and Laravel Rust
 
 Laravel Go (`go.laravel.com`) and Laravel Rust (`laravel-rust`) don't use the PHP payload format. They share a JSON format of their own on unprefixed `queues:{name}` keys. `pkg/nativequeue` speaks it, so a Go process can dispatch jobs to those apps and run theirs.
@@ -555,7 +569,7 @@ The worker renews each job's lease while it runs and settles it the way the fram
 - **Closures**: Go can't run a queued closure's PHP code. `job.Closure()` reads its code and `use` variables after checking Laravel's signature, and a closure named with `->name('ship-order')` goes to the handler registered as `ship-order`.
 - **Service container**: Laravel's IoC container is not available in Go. Handle dependency resolution in your handler code.
 - **Custom serializable objects** (`C:` format): there are no properties, since the class writes its own payload. `obj.Serializable.Data` is that payload and `obj.Serializable.Value` is its decoded value when the class used `serialize()` to write it.
-- **Horizon**: Go workers do not report metrics to Laravel Horizon. Use structured logging and your own monitoring.
+- **Horizon**: Go workers don't show up as Horizon processes or supervisors. The jobs they run do show up when you use `pkg/horizon` (see [Horizon](#horizon)).
 
 ## Contributing
 

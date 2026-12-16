@@ -62,13 +62,12 @@ return true
 `)
 
 // luaMigrate moves due jobs from a sorted set to the ready list, pushing them
-// in chunks of 100 as Laravel's LuaScripts::migrateExpiredJobs() does. Unlike
-// Laravel's script it returns the number of jobs moved rather than their
-// payloads, which nothing here reads and which would otherwise be sent back
-// over the network on every migration.
+// in chunks of 100 as Laravel's LuaScripts::migrateExpiredJobs() does. It
+// returns the moved payloads like Laravel's script only when ARGV[3] is 1,
+// and their count otherwise, so payloads cross the network only when read.
 //
 // KEYS[1] = from (delayed or reserved), KEYS[2] = to (ready), KEYS[3] = notify
-// ARGV[1] = currentTime, ARGV[2] = batch size (negative = no limit)
+// ARGV[1] = currentTime, ARGV[2] = batch size (negative = no limit), ARGV[3] = 1 to return payloads
 var luaMigrate = redis.NewScript(`
 local val = redis.call('zrangebyscore', KEYS[1], '-inf', ARGV[1], 'LIMIT', 0, ARGV[2])
 if next(val) ~= nil then
@@ -80,6 +79,9 @@ if next(val) ~= nil then
             redis.call('rpush', KEYS[3], 1)
         end
     end
+end
+if ARGV[3] == '1' then
+    return val
 end
 return #val
 `)

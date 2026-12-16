@@ -42,10 +42,11 @@ type Event struct {
     Duration   time.Duration // set on JobProcessed and JobFailed
     Error      error         // set on the failure events
     Connection string        // reserved; not populated yet
+    Payload    string        // the reserved payload JSON, attempts included
 }
 ```
 
-`JobFailed` can arrive without a `JobUUID` or `JobName`. That happens when the payload couldn't be parsed at all, so there was nothing to read them from. `Queue` and `Error` are always there.
+`JobFailed` can arrive without a `JobUUID`, `JobName` or `Payload`. That happens when the payload couldn't be parsed at all, so there was nothing to read them from. `Queue` and `Error` are always there.
 
 ## Listeners run inline
 

@@ -49,7 +49,7 @@ A job's `middleware()` method is PHP code and doesn't run in Go. Recreate what y
 
 ### Horizon
 
-Jobs run by Go workers aren't tracked by Horizon: no throughput, runtime or recent-jobs entries. Export metrics from [events](/docs/events/).
+With [`pkg/horizon`](/docs/horizon/) jobs that Go pushes and runs show up on the Horizon dashboard with their metrics and tags. Go workers don't show up as Horizon processes or supervisors. Horizon's own process still has to run somewhere to trim its lists.
 
 ### Queue pausing and `queue:restart`
 
