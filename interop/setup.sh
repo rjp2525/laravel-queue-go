@@ -1,7 +1,6 @@
 #!/bin/sh
 # Builds the apps run.sh needs: a fresh Laravel app, a fresh Laravel Rust app,
-# the Go programs and the Rust port runner. Needs php, composer, go, cargo and
-# a checkout of laravel-queue-rs next to this repo.
+# the Go programs and the Rust port runner. Needs php, composer, go and cargo.
 set -e
 cd "$(dirname "$0")"
 

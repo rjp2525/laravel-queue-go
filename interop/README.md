@@ -8,7 +8,7 @@ Native payloads go between Laravel Go, Laravel Rust, laravel-queue-go's `nativeq
 
 ## Running it
 
-You need PHP 8.3+, Composer, Go, Rust 1.99+ and Docker. You also need laravel-queue-rs checked out next to this repo.
+You need PHP 8.3+, Composer, Go, Rust 1.99+ and Docker.
 
 ```sh
 ./interop/setup.sh   # creates the Laravel and Laravel Rust apps, builds everything, starts Redis on 6391
