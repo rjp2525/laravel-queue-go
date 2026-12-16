@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -40,7 +39,7 @@ func main() {
 		showVersion bool
 	)
 
-	flag.StringVar(&queueName, "queue", "", "Queue name(s) to process (comma-separated)")
+	flag.StringVar(&queueName, "queue", "", "Queues to process, highest priority first (comma-separated)")
 	flag.StringVar(&connection, "connection", "redis", "Connection name")
 	durationFlag(&sleep, "sleep", "Time to sleep when no jobs are available, in seconds (3) or as a duration (3s, 500ms)")
 	durationFlag(&retryAfter, "retry-after", "Time after which a reserved job is retried, in seconds or as a duration")
@@ -184,19 +183,9 @@ func main() {
 		return nil
 	})
 
-	// Process comma-separated queue names.
-	queues := strings.Split(cfg.DefaultQueue, ",")
-	queueToProcess := queues[0]
-	if len(queues) > 1 {
-		logger.Info("multiple queues specified — processing first queue",
-			"queues", queues,
-			"processing", queueToProcess,
-		)
-	}
-
 	// Create and start the worker.
 	worker := mgr.Worker(queue.WorkerOptions{
-		Queue:       queueToProcess,
+		Queue:       cfg.DefaultQueue,
 		Concurrency: cfg.Concurrency,
 		MaxJobs:     cfg.MaxJobs,
 		MaxTime:     cfg.MaxTime,
@@ -206,10 +195,10 @@ func main() {
 	go shutdownOnSignal(signals, worker.Stop, cancel, drainFor, logger)
 
 	logger.Warn("no job handlers are registered: every job received is logged and acknowledged, which removes it from the queue",
-		"queue", queueToProcess,
+		"queue", cfg.DefaultQueue,
 	)
 	logger.Info("starting worker",
-		"queue", queueToProcess,
+		"queue", cfg.DefaultQueue,
 		"concurrency", cfg.Concurrency,
 		"redis", cfg.RedisAddr,
 		"prefix", cfg.RedisPrefix,

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -25,6 +26,8 @@ type RedisDriver struct {
 	// Throttle migration to avoid 2 extra Redis round-trips on every Pop.
 	migrateMu      sync.Mutex
 	lastMigratedAt map[string]time.Time
+
+	secondaryQueueHadJob atomic.Bool
 }
 
 type RedisDriverConfig struct {
@@ -99,7 +102,28 @@ func (d *RedisDriver) Later(ctx context.Context, queue string, delay time.Durati
 	return "", nil
 }
 
+// Pop reserves the next job. queue may list several queues separated by
+// commas, checked in order like "queue:work --queue=high,low". As in Laravel,
+// only the first queue blocks for BlockFor, and not right after a later queue
+// had a job.
 func (d *RedisDriver) Pop(ctx context.Context, queue string) (*RawJob, error) {
+	for i, q := range strings.Split(queue, ",") {
+		block := i == 0 && !d.secondaryQueueHadJob.Load()
+		if i == 0 {
+			d.secondaryQueueHadJob.Store(false)
+		}
+		job, err := d.popOne(ctx, q, block)
+		if err != nil || job != nil {
+			if job != nil && i > 0 {
+				d.secondaryQueueHadJob.Store(true)
+			}
+			return job, err
+		}
+	}
+	return nil, nil
+}
+
+func (d *RedisDriver) popOne(ctx context.Context, queue string, block bool) (*RawJob, error) {
 	// Throttle migration to at most once per second per queue.
 	if d.shouldMigrate(queue) {
 		if err := d.MigrateExpiredJobs(ctx, queue); err != nil {
@@ -110,7 +134,7 @@ func (d *RedisDriver) Pop(ctx context.Context, queue string) (*RawJob, error) {
 	// Same order as Laravel's RedisQueue::retrieveNextJob: take a job if one
 	// is ready, and only block on the notify list when the queue is empty.
 	job, err := d.popFromQueue(ctx, queue)
-	if err != nil || job != nil || d.blockFor <= 0 {
+	if err != nil || job != nil || !block || d.blockFor <= 0 {
 		return job, err
 	}
 

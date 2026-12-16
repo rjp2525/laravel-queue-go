@@ -51,10 +51,6 @@ Jobs run by Go workers aren't tracked by Horizon: no throughput, runtime or rece
 
 A Go worker doesn't watch Laravel's restart signal or the pause flags added in Laravel 12. Restart Go workers through your process manager.
 
-### One queue per worker
-
-A worker consumes a single queue. For several queues, run several workers in the same process. There's no `--queue=high,low` priority ordering.
-
 ## By design
 
 ### At-least-once delivery

@@ -97,6 +97,7 @@ Each links to a short guide in the repository with before-and-after code.
 | `events.WorkerStopping` | Fires once, after in-flight jobs drain | [worker accounting](https://github.com/rjp2525/laravel-queue-go/blob/main/docs/upgrading/worker-concurrency-accounting.md) |
 | `config.FromEnv` | Reads Laravel's `.env` conventions. Derives the prefix from `APP_NAME` | [config](https://github.com/rjp2525/laravel-queue-go/blob/main/docs/upgrading/config-laravel-env.md) |
 | The `lqworker` binary | Drains on `SIGTERM`. Validates its environment | [lqworker](https://github.com/rjp2525/laravel-queue-go/blob/main/docs/upgrading/lqworker-flags-and-drain.md) |
+| A queue name with a comma | `Queue: "high,low"` means two queues in priority order | [several queues](https://github.com/rjp2525/laravel-queue-go/blob/main/docs/upgrading/multi-queue-worker.md) |
 | Laravel 10 or 11 | Now supported. The default prefix follows the version | [versions](https://github.com/rjp2525/laravel-queue-go/blob/main/docs/upgrading/laravel-version.md) |
 
 Every guide is in [`docs/upgrading`](https://github.com/rjp2525/laravel-queue-go/tree/main/docs/upgrading).
