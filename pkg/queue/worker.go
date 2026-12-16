@@ -305,6 +305,15 @@ func (w *Worker) process(ctx context.Context, raw *RawJob) {
 		return
 	}
 
+	if err := w.dispatchNextInChain(context.WithoutCancel(ctx), job); err != nil {
+		if errors.Is(err, ErrChain) {
+			w.fail(context.WithoutCancel(ctx), job, err, duration)
+		} else {
+			w.handleFailure(context.WithoutCancel(ctx), job, err, duration)
+		}
+		return
+	}
+
 	if deleteErr := job.Delete(); deleteErr != nil {
 		w.logger.Error("failed to delete job", "job", job.DisplayName(), "error", deleteErr)
 	}

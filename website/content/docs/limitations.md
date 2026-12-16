@@ -31,7 +31,7 @@ You can read and update `job_batches` but the worker doesn't do it for you. `the
 
 ### Chains
 
-Chains dispatched from Go work. A Go worker does not automatically dispatch the next job in a chain it's handling. See [chains](/docs/chains/).
+The worker continues chains from Laravel and from Go. Values that only live on the PHP class, like a default `$tries` or a `backoff()` method, don't reach the next job's payload. `->catch()` callbacks only run when a job fails in a Laravel worker. A chain can't continue on another connection. See [chains](/docs/chains/).
 
 ### `ShouldBeUnique`
 

@@ -47,7 +47,7 @@ func parseJob(ctx context.Context, raw *RawJob, driver Driver, enc *Encrypter) (
 	}
 
 	command := payload.Data.Command
-	if enc != nil && command != "" && !strings.HasPrefix(command, "O:") && command[0] != '{' {
+	if enc != nil && isEncrypted(command) {
 		var err error
 		if command, err = enc.decryptCommand(command); err != nil {
 			return nil, fmt.Errorf("decrypt job command: %w", err)
@@ -67,6 +67,10 @@ func parseJob(ctx context.Context, raw *RawJob, driver Driver, enc *Encrypter) (
 		// runs again after retry_after.
 		ctx: context.WithoutCancel(ctx),
 	}, nil
+}
+
+func isEncrypted(command string) bool {
+	return command != "" && !strings.HasPrefix(command, "O:") && command[0] != '{'
 }
 
 // decodeCommand tries PHP unserialize first, then JSON. Returns the decoded
@@ -311,10 +315,8 @@ func (j *Job) BackoffDuration() time.Duration {
 // ChainedJobs returns the jobs that follow this one in a chain, each as a
 // serialized command: PHP serialize() output for Laravel jobs (decode it with
 // phpserialize.Decode), a JSON object for jobs dispatched with FormatJSON.
-//
-// The worker does not dispatch them. Laravel's worker continues a chain
-// itself after a job succeeds; a Go handler that takes over a chained job has
-// to dispatch the next one, or the chain ends there.
+// The worker dispatches the next one once the job succeeds, like Laravel's
+// worker.
 func (j *Job) ChainedJobs() []string {
 	if j.data == nil {
 		return nil

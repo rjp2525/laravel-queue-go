@@ -47,9 +47,6 @@ func consume(ctx context.Context, rdb *redis.Client, driver *queue.RedisDriver, 
 	mgr := queue.NewManager(driver)
 	mgr.Register(`App\Jobs\SimpleJob`, func(ctx context.Context, j *queue.Job) error {
 		p := j.Data().Properties
-		if err := continueChain(ctx, driver, j); err != nil {
-			return err
-		}
 		return record(ctx, rdb, "simple", map[string]any{"message": p["message"], "count": p["count"], "flag": p["flag"], "missing": p["missing"]})
 	})
 	mgr.Register(`App\Jobs\NestedJob`, func(ctx context.Context, j *queue.Job) error {
@@ -91,41 +88,6 @@ func consume(ctx context.Context, rdb *redis.Client, driver *queue.RedisDriver, 
 	if err := w.Run(ctx); err != nil {
 		log.Fatal(err)
 	}
-}
-
-// continueChain does what Laravel's CallQueuedHandler does after a chained job succeeds.
-func continueChain(ctx context.Context, driver *queue.RedisDriver, j *queue.Job) error {
-	chained := j.ChainedJobs()
-	if len(chained) == 0 {
-		return nil
-	}
-	v, err := phpserialize.Decode(chained[0])
-	if err != nil {
-		return err
-	}
-	next := v.(*phpserialize.Object)
-	rest := &phpserialize.Array{}
-	for i, c := range chained[1:] {
-		rest.Keys = append(rest.Keys, int64(i))
-		rest.Values = append(rest.Values, c)
-	}
-	next.Properties["chained"] = rest
-	next.Properties["chainQueue"] = j.Data().Properties["chainQueue"]
-	next.Properties["chainConnection"] = j.Data().Properties["chainConnection"]
-	cmd, err := phpserialize.Encode(next)
-	if err != nil {
-		return err
-	}
-	body, err := json.Marshal(queue.NewPayload(next.ClassName, cmd))
-	if err != nil {
-		return err
-	}
-	q, _ := next.Properties["queue"].(string)
-	if q == "" {
-		q, _ = j.Data().Properties["chainQueue"].(string)
-	}
-	_, err = driver.Push(ctx, q, body)
-	return err
 }
 
 func toJSON(v any) any {
