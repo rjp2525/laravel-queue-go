@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"reflect"
 	"sync"
 	"time"
 
@@ -31,6 +32,10 @@ type Worker struct {
 	failed         failed.Logger
 	logger         *slog.Logger
 	connection     string
+
+	// lastRestart is the queue:restart timestamp the worker saw when Run
+	// started. A different one means a restart was requested since.
+	lastRestart any
 
 	// fetchCancel cancels the context used by the fetch loop (driver.Pop and
 	// the inter-poll sleep). Stop sets stopRequested and calls fetchCancel so
@@ -117,6 +122,8 @@ func (w *Worker) Run(ctx context.Context) error {
 		cancel()
 	}
 
+	w.lastRestart, _ = w.restartSignal(ctx)
+
 	// Fired once, whatever ends the loop: cancellation, Stop, MaxJobs,
 	// MaxTime or an empty queue with StopOnEmpty. In-flight jobs have
 	// finished by then.
@@ -164,8 +171,17 @@ func (w *Worker) fetchJob(fetchCtx context.Context, jobsProcessed int, startTime
 	if w.options.MaxTime > 0 && int(time.Since(startTime).Seconds()) >= w.options.MaxTime {
 		return nil, fetchStop
 	}
+	if w.restartRequested(fetchCtx) {
+		w.logger.Info("queue restart signal received, stopping")
+		return nil, fetchStop
+	}
 
-	raw, err := w.driver.Pop(fetchCtx, w.options.Queue)
+	// A paused queue is left alone and looks empty, as in Worker::getNextJob.
+	var raw *RawJob
+	paused, err := w.queuePaused(fetchCtx)
+	if err == nil && !paused {
+		raw, err = w.driver.Pop(fetchCtx, w.options.Queue)
+	}
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			return nil, fetchStop
@@ -188,6 +204,46 @@ func (w *Worker) fetchJob(fetchCtx context.Context, jobsProcessed int, startTime
 	}
 
 	return raw, fetchGotJob
+}
+
+// restartSignal reads the timestamp "php artisan queue:restart" stores.
+func (w *Worker) restartSignal(ctx context.Context) (any, error) {
+	if w.options.Cache == nil {
+		return nil, nil
+	}
+	return w.options.Cache.Get(ctx, "illuminate:queue:restart")
+}
+
+// restartRequested mirrors Worker::queueShouldRestart. A cache that cannot
+// be read does not stop the worker.
+func (w *Worker) restartRequested(ctx context.Context) bool {
+	v, err := w.restartSignal(ctx)
+	if err != nil {
+		w.logger.Error("failed to read queue restart signal", "error", err)
+		return false
+	}
+	return !reflect.DeepEqual(v, w.lastRestart)
+}
+
+// queuePaused mirrors QueueManager::getPausedQueues: "queue:pause" pauses one
+// queue of a connection and Laravel 13's Queue::pauseAll pauses all of them.
+func (w *Worker) queuePaused(ctx context.Context) (bool, error) {
+	if w.options.Cache == nil {
+		return false, nil
+	}
+	for _, key := range []string{
+		"illuminate:queues:paused",
+		"illuminate:queue:paused:" + w.connection + ":" + w.options.Queue,
+	} {
+		v, err := w.options.Cache.Get(ctx, key)
+		if err != nil {
+			return false, fmt.Errorf("read paused queues: %w", err)
+		}
+		if paused, _ := v.(bool); paused {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // sleepOrStop sleeps for d but returns false immediately if fetchCtx is

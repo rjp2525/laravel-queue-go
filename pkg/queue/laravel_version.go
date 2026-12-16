@@ -79,6 +79,17 @@ func ParseLaravelVersion(s string) (LaravelVersion, error) {
 //
 //	php artisan tinker --execute="echo config('database.redis.options.prefix');"
 func (v LaravelVersion) RedisPrefix(appName string) string {
+	return v.prefix(appName, "database")
+}
+
+// CachePrefix is RedisPrefix for config('cache.prefix'): "{slug}_cache_" in
+// Laravel 10 and 11, "{slug}-cache-" from Laravel 12. CACHE_PREFIX overrides
+// it.
+func (v LaravelVersion) CachePrefix(appName string) string {
+	return v.prefix(appName, "cache")
+}
+
+func (v LaravelVersion) prefix(appName, name string) string {
 	sep := "-"
 	if v == Laravel10 || v == Laravel11 {
 		sep = "_"
@@ -86,7 +97,7 @@ func (v LaravelVersion) RedisPrefix(appName string) string {
 	if appName == "" {
 		appName = "laravel"
 	}
-	return slug(appName, sep) + sep + "database" + sep
+	return slug(appName, sep) + sep + name + sep
 }
 
 // slug is Str::slug for ASCII input: lower-case, runs of anything other than

@@ -93,6 +93,9 @@ worker := mgr.Worker(queue.WorkerOptions{
 | `QUEUE_MIGRATION_BATCH_SIZE` | `100` | |
 | `QUEUE_FAILED_TABLE` | `failed_jobs` | |
 | `DATABASE_URL` | | A DSN for you to open. Nothing connects automatically |
+| `CACHE_STORE` | `database` | Laravel's cache store. Falls back to `CACHE_DRIVER` |
+| `CACHE_PREFIX` | derived | Like the Redis prefix but with `cache` in place of `database`. Set it empty for none |
+| `REDIS_CACHE_DB` | `1` | The Redis database of the `redis` cache store |
 
 Durations accept Go syntax (`90s`, `1m30s`, `500ms`) or a bare number of seconds (`90`), which is how Laravel writes them.
 
