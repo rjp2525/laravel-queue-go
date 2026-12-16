@@ -66,6 +66,7 @@ type WorkerOptions struct {
 
 	// Encrypter decrypts the commands of jobs that implement Laravel's
 	// ShouldBeEncrypted. Without it those jobs reach handlers with no data.
+	// It also encrypts the next job of an encrypted job's chain.
 	Encrypter *Encrypter
 }
 

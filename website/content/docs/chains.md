@@ -32,34 +32,28 @@ Laravel's workers run it like any other chain: when `ProcessPodcast` succeeds, t
 
 ## When a Go worker handles a chained job
 
-This is the part to know about. **Laravel's worker continues a chain. A Go worker does not.** If a Go handler processes a job that has more jobs chained after it, the handler has to dispatch the next one or the chain stops there.
+The Go worker continues a chain the way Laravel's worker does. Once a job succeeds it dispatches the next one with the rest of the chain. Either worker can run any step. A chain from `Bus::chain()` can start in Go and finish in PHP, or the other way round.
 
-You can see what's waiting:
+The next job goes on its own queue when it has one and on the chain's queue when it doesn't. A `->delay()` on it is kept. Nothing is dispatched when the handler returns an error.
+
+You can still see what's waiting:
 
 ```go
-mgr.Register(`App\Jobs\ProcessPodcast`, func(ctx context.Context, job *queue.Job) error {
-    if err := process(ctx, job.GetInt("podcastId")); err != nil {
+for _, next := range job.ChainedJobs() {
+    // each entry is a PHP-serialized command
+    decoded, err := phpserialize.Decode(next)
+    if err != nil {
         return err
     }
-
-    for _, next := range job.ChainedJobs() {
-        // each entry is a PHP-serialized command
-        decoded, err := phpserialize.Decode(next)
-        if err != nil {
-            return err
-        }
-        obj := decoded.(*phpserialize.Object)
-        log.Printf("chained: %s", obj.ClassName)
-    }
-    return nil
-})
+    log.Printf("chained: %s", decoded.(*phpserialize.Object).ClassName)
+}
 ```
 
-In practice the simplest designs avoid the problem:
+Go can't see the PHP class, so a few things differ from Laravel:
 
-- **Put the Go step last.** PHP runs the earlier steps and continues the chain. The Go job at the end has nothing after it.
-- **Have the Go handler dispatch what comes next explicitly**, with `d.Dispatch`, instead of relying on the chain.
-- **Keep the whole chain on one side.** A chain made only of PHP jobs, dispatched from Go, works without caveats.
+- **Values on the class.** The next job's `maxTries`, `backoff` and `timeout` come from the serialized job. Laravel leaves out properties that keep their default, so `public $tries = 4;` doesn't make it. Neither do methods like `backoff()` or attributes like `#[Tries(4)]`. Laravel's worker falls back to its `--tries` and `--backoff` for those. Values set on the instance, like `$job->tries = 4`, are kept.
+- **Encryption.** With `WorkerOptions.Encrypter` set the next job is encrypted when the job that ran was encrypted or the next one has `$shouldBeEncrypted = true`. Laravel decrypts any job it gets, so this is safe.
+- **Connections.** The worker only pushes to its own driver. A chain whose next job names another connection fails with `queue.ErrChain`. The worker's connection is `redis` unless you call `Manager.SetConnection`.
 
 > [!NOTE]
-> Chain callbacks (`->catch(...)`) are PHP closures. They run when a Laravel worker handles the failing job. They can't run in Go.
+> Chain callbacks (`->catch(...)`) are PHP closures. The Go worker passes them along so a Laravel worker can run them when a later job fails. They don't run when a job fails in Go.

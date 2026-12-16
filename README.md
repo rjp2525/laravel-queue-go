@@ -383,7 +383,7 @@ Chained jobs:
 chain := job.ChainedJobs() // []string of serialized commands (PHP serialize() output)
 ```
 
-Chains dispatched from Go (`DispatchOptions.Chain`) are continued by Laravel's worker after each job succeeds. A Go worker does not dispatch the next job of a chain by itself: if a Go handler takes over a job that has `ChainedJobs()`, it has to dispatch the next one or the chain ends there.
+The worker continues a chain like Laravel's does. Once a job succeeds it dispatches the next one with the rest of the chain. That works for chains from Laravel and from `DispatchOptions.Chain`, and either worker can pick up any step. Go can't see the PHP class, so values that only live on the class (a default `$tries`, a `backoff()` method or a `#[Tries]` attribute) don't reach the next payload. The next job is encrypted when the job that ran was. Catch callbacks are passed along but only run in Laravel. A chain that continues on another connection fails with `queue.ErrChain`. See [docs/upgrading/php-chain-continuation.md](docs/upgrading/php-chain-continuation.md).
 
 ### PHP serialization
 
@@ -541,7 +541,7 @@ w.Register("app/jobs.SendEmail", func(ctx context.Context, job *nativequeue.Job)
 err = w.Run(ctx)
 ```
 
-The worker renews each job's lease while it runs and settles it the way the frameworks do. A release leaves the payload alone, so `context`, `trace`, `chain` and `batch` survive for a Laravel worker to use. A Go handler doesn't continue chains or update batches. See the [Laravel Go and Rust docs](https://laravel-queue-go.reno.sh/docs/laravel-go-rust/) for job names, the format and the limits.
+The worker renews each job's lease while it runs and settles it the way the frameworks do. A release leaves the payload alone, so `context`, `trace`, `chain` and `batch` survive for a Laravel worker to use. The worker continues chains from both frameworks but doesn't update batches. See the [Laravel Go and Rust docs](https://laravel-queue-go.reno.sh/docs/laravel-go-rust/) for job names, the format and the limits.
 
 ## Known limitations
 
