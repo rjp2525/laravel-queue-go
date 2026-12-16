@@ -15,9 +15,27 @@ const (
 		`"chain":{"jobs":[{"id":"n","job":"app.Second","data":{"x":1},"debounce_id":"d"},{"id":"m","job":"app.Third","data":null}]}}`
 )
 
-func TestNextReadsLaravelGoChains(t *testing.T) {
-	queue, id, encoded, ok, err := next([]byte(goChain), "default")
+// next is the queue, ID and payload of the next job of the chain in raw.
+func next(t *testing.T, raw, queue string) (string, string, []byte, bool) {
+	t.Helper()
+	var s stored
+	require.NoError(t, json.Unmarshal([]byte(raw), &s))
+	l, rest, ok, err := s.Chain.first()
 	require.NoError(t, err)
+	if !ok {
+		return "", "", nil, false
+	}
+	encoded, err := s.payload(l, rest, "")
+	require.NoError(t, err)
+	if q := rest.str("queue"); q != "" {
+		queue = q
+	}
+
+	return queue, l.ID, encoded, true
+}
+
+func TestNextReadsLaravelGoChains(t *testing.T) {
+	queue, id, encoded, ok := next(t, goChain, "default")
 	require.True(t, ok)
 	assert.Equal(t, "chains", queue)
 	assert.Equal(t, "n", id)
@@ -34,8 +52,7 @@ func TestNextReadsLaravelGoChains(t *testing.T) {
 }
 
 func TestNextReadsLaravelRustChains(t *testing.T) {
-	queue, id, encoded, ok, err := next([]byte(rustChain), "default")
-	require.NoError(t, err)
+	queue, id, encoded, ok := next(t, rustChain, "default")
 	require.True(t, ok)
 	assert.Equal(t, "default", queue)
 	assert.Equal(t, "n", id)
@@ -48,20 +65,18 @@ func TestNextReadsLaravelRustChains(t *testing.T) {
 }
 
 func TestNextWithoutAChain(t *testing.T) {
-	for _, stored := range []string{
+	for _, raw := range []string{
 		`{"version":1,"id":"a","job":"app.First","data":{},"dispatched_at":1}`,
 		`{"version":1,"id":"a","job":"app.First","data":{},"dispatched_at":1,"chain":{"jobs":[],"queue":"q"}}`,
 	} {
-		_, _, _, ok, err := next([]byte(stored), "default")
-		require.NoError(t, err)
+		_, _, _, ok := next(t, raw, "default")
 		assert.False(t, ok)
 	}
 }
 
-func TestNextRejectsBatchesAndBrokenLinks(t *testing.T) {
-	_, _, _, _, err := next([]byte(`{"chain":{"jobs":[{"batch":{"id":"b"}}]}}`), "default")
-	assert.ErrorIs(t, err, ErrBatchInChain)
-
-	_, _, _, _, err = next([]byte(`{"chain":{"jobs":[{"job":{"data":null}}]}}`), "default")
+func TestNextRejectsBrokenLinks(t *testing.T) {
+	_, _, _, err := chain{"jobs": json.RawMessage(`[{"job":{"data":null}}]`)}.first()
+	assert.Error(t, err)
+	_, _, _, err = chain{"jobs": json.RawMessage(`[{"batch":{"jobs":[]}}]`)}.first()
 	assert.Error(t, err)
 }

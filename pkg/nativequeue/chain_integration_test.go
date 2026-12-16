@@ -4,6 +4,7 @@ package nativequeue
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 )
 
 func TestIntegrationWorkerContinuesChainsInBothShapes(t *testing.T) {
-	for name, stored := range map[string]string{"go": goChain, "rust": rustChain} {
+	for name, stored := range map[string]string{"go": strings.Replace(goChain, `"batch":"b",`, "", 1), "rust": rustChain} {
 		t.Run(name, func(t *testing.T) {
 			client := setupRedis(t)
 			q := New(client, time.Second)
@@ -55,7 +56,7 @@ func TestIntegrationWorkerFailsAChainThatContinuesWithABatch(t *testing.T) {
 	select {
 	case err := <-failed:
 		assert.ErrorIs(t, err, ErrChain)
-		assert.ErrorIs(t, err, ErrBatchInChain)
+		assert.ErrorIs(t, err, ErrNoBatches)
 	case <-time.After(10 * time.Second):
 		t.Fatal("the job wasn't failed")
 	}
