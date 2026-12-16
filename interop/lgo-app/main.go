@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"math"
 	"os"
@@ -42,6 +43,11 @@ func main() {
 			}
 		}
 		if _, err := q.Delay(2*time.Second).Dispatch(ctx, Simple{Message: "delayed", Count: 7}); err != nil {
+			log.Fatal(err)
+		}
+	case "dispatch-chain":
+		link := func(n int64) Simple { return Simple{Message: fmt.Sprintf("chain-%d", n), Count: n, Flag: true} }
+		if _, err := q.Chain(link(1), link(2), link(3)).Dispatch(ctx); err != nil {
 			log.Fatal(err)
 		}
 	case "work":

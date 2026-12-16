@@ -18,8 +18,10 @@ dispatch() {
         go) ./go-php/gophp produce "$2" ;;
         rs) $port php-dispatch "$2" ;;
         lgo) ./lgo-app/lgoapp dispatch "$2" ;;
+        lgo-chain) ./lgo-app/lgoapp dispatch-chain "$2" ;;
         gonative) ./go-native/gonative dispatch "$2" ;;
         lrust) rustapp interop:dispatch "$2" ;;
+        lrust-chain) rustapp interop:dispatch-chain "$2" ;;
         rsnative) $port native-dispatch "$2" ;;
     esac
 }
@@ -31,8 +33,10 @@ work() {
         rs) twice $port php-work "$2" ;;
         lgo) twice ./lgo-app/lgoapp work "$2" 2>/dev/null ;;
         gonative) ./go-native/gonative work "$2" ;;
+        gonative-one) ./go-native/gonative work-one "$2" ;;
         lrust) twice rustapp queue:work --queue="$2" --stop-when-empty --sleep=1 ;;
         rsnative) $port native-work "$2" ;;
+        rsnative-one) $port native-work-one "$2" ;;
     esac
 }
 
@@ -54,4 +58,18 @@ echo "PHP payloads (Laravel PHP, laravel-queue-go, laravel-queue for Rust)"
 matrix expected/php.jsonl laravel-database-interop:results ${PHP_RUNTIMES:-php go rs}
 echo "Native payloads (Laravel Go, laravel-queue-go, Laravel Rust, laravel-queue for Rust)"
 matrix expected/native.jsonl interop:native ${NATIVE_RUNTIMES:-lgo gonative lrust rsnative}
+echo "Native chains (a Laravel Go or Laravel Rust chain, continued by laravel-queue-go or laravel-queue for Rust)"
+for from in lgo lrust; do
+    for ours in gonative rsnative; do
+        # Ours runs the whole chain, then only its first job and the framework runs the rest.
+        for then in "" "$from"; do
+            q="$from-chain-$ours${then:+-$then}"
+            r flushdb >/dev/null
+            dispatch "$from-chain" "$q"
+            if [ -n "$then" ]; then work "$ours-one" "$q"; work "$then" "$q"; else work "$ours" "$q"; fi
+            r lrange interop:native 0 -1 > "out/$q.jsonl"
+            python3 -I compare.py expected/chain.jsonl "out/$q.jsonl" "$from chain -> $ours${then:+ -> $then}" || fail=1
+        done
+    done
+done
 exit $fail

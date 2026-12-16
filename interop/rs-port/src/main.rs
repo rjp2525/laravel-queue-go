@@ -24,7 +24,8 @@ async fn main() -> Result<()> {
         "php-dispatch" => php_dispatch(client, queue, encrypter.expect("APP_KEY")).await,
         "php-work" => php_work(client, queue, encrypter).await,
         "native-dispatch" => native_dispatch(client, queue).await,
-        "native-work" => native_work(client, queue).await,
+        "native-work" => native_work(client, queue, false).await,
+        "native-work-one" => native_work(client, queue, true).await,
         _ => Err("unknown mode".into()),
     }
 }
@@ -215,12 +216,23 @@ async fn native_dispatch(client: redis::Client, queue: &str) -> Result<()> {
     Ok(())
 }
 
-async fn native_work(client: redis::Client, queue: &str) -> Result<()> {
+async fn native_work(client: redis::Client, queue: &str, one: bool) -> Result<()> {
     let q = Arc::new(NativeQueue::connect(client, None).await?);
     let options = WorkerOptions { queue: queue.into(), sleep: Duration::from_millis(100), ..WorkerOptions::default() };
     let mut w = Worker::new(q, options);
     const KEY: &str = "interop:native";
-    w.on("interop.Simple", |job| async move { record(KEY, "simple", job.data().cloned().unwrap_or_default()).await?; Ok(()) });
+    let done = Arc::new(tokio::sync::Notify::new());
+    let ran = done.clone();
+    w.on("interop.Simple", move |job| {
+        let ran = ran.clone();
+        async move {
+            record(KEY, "simple", job.data().cloned().unwrap_or_default()).await?;
+            if one {
+                ran.notify_one();
+            }
+            Ok(())
+        }
+    });
     w.on("interop.Nested", |job| async move { record(KEY, "nested", job.data().cloned().unwrap_or_default()).await?; Ok(()) });
     w.on_with("interop.Flaky", JobOptions { tries: 3, ..JobOptions::default() }, |job| async move {
         if job.attempts < 2 {
@@ -229,6 +241,12 @@ async fn native_work(client: redis::Client, queue: &str) -> Result<()> {
         record(KEY, "flaky", json!({ "key": job.data().and_then(|d| d.get("key")).cloned(), "attempts": job.attempts })).await?;
         Ok(())
     });
-    w.run(tokio::time::sleep(Duration::from_secs(5))).await;
+    w.run(async move {
+        tokio::select! {
+            () = done.notified() => {}
+            () = tokio::time::sleep(Duration::from_secs(5)) => {}
+        }
+    })
+    .await;
     Ok(())
 }

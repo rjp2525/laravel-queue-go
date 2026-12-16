@@ -27,6 +27,12 @@ if [ ! -d rust-app ]; then
 async fn interop_dispatch(queue: String) -> laravel::Result<()> {
     crate::jobs::dispatch(&queue).await
 }
+
+/// Dispatch the interop chain...
+#[laravel::console::command("interop:dispatch-chain")]
+async fn interop_dispatch_chain(queue: String) -> laravel::Result<()> {
+    crate::jobs::dispatch_chain(&queue).await
+}
 RS
     sed -e 's#^REDIS_URL=.*#REDIS_URL=redis://127.0.0.1:6391#' -e 's/^QUEUE_CONNECTION=.*/QUEUE_CONNECTION=redis/' \
         -e 's/^CACHE_STORE=.*/CACHE_STORE=redis/' rust-app/.env.example > rust-app/.env

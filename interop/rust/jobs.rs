@@ -82,3 +82,9 @@ pub async fn dispatch(queue: &str) -> laravel::Result<()> {
     Flaky { key: "flaky-1".into() }.dispatch().on_queue(queue).await?;
     Ok(())
 }
+
+pub async fn dispatch_chain(queue: &str) -> laravel::Result<()> {
+    let link = |n: i64| Simple { message: format!("chain-{n}"), count: n, flag: true, missing: None };
+    laravel::queue::chain(vec![link(1), link(2), link(3)]).on_queue(queue).await?;
+    Ok(())
+}

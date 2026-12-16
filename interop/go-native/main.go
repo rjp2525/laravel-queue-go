@@ -44,11 +44,16 @@ func main() {
 				log.Fatal(err)
 			}
 		}
-	case "work":
+	case "work", "work-one":
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
 		record := func(ctx context.Context, job string, data any) error {
 			b, err := json.Marshal(map[string]any{"job": job, "data": data})
 			if err != nil {
 				return err
+			}
+			if mode == "work-one" {
+				defer cancel()
 			}
 			return rdb.RPush(ctx, "interop:native", b).Err()
 		}
@@ -70,9 +75,7 @@ func main() {
 			}
 			return record(ctx, "flaky", map[string]any{"key": data.Key, "attempts": j.Attempts})
 		})
-		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		if err := w.Run(ctx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		if err := w.Run(ctx); err != nil && ctx.Err() == nil {
 			log.Fatal(err)
 		}
 	}

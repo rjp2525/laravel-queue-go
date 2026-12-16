@@ -6,6 +6,8 @@ PHP payloads go between Laravel PHP, laravel-queue-go and [laravel-queue](https:
 
 Native payloads go between Laravel Go, Laravel Rust, laravel-queue-go's `nativequeue` and laravel-queue for Rust. Those jobs cover scalars, nested JSON, a retry and a delay.
 
+Native chains come last. Laravel Go and Laravel Rust can't read each other's chains, so each one dispatches a three-job chain and both ports work it. First a port runs the whole chain. Then a port runs only the first job and the framework that dispatched the chain runs the rest.
+
 ## Running it
 
 You need PHP 8.3+, Composer, Go, Rust 1.99+ and Docker.
