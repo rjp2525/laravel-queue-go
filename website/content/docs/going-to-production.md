@@ -83,4 +83,4 @@ It works. It's occasionally useful for a gradual migration. But both sides need 
 
 ## Horizon
 
-Go workers don't report to Horizon. Horizon shows queue lengths for queues it knows about, but not Go workers' throughput, runtimes or processes. Use [events](/docs/events/) to export your own metrics.
+Wrap the driver with [`pkg/horizon`](/docs/horizon/) and the jobs Go workers run show up on the Horizon dashboard with throughput and runtimes. The workers themselves don't show up as Horizon processes. Keep `php artisan horizon` running so Horizon trims its lists.
