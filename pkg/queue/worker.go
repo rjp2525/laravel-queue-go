@@ -350,9 +350,26 @@ func (w *Worker) process(ctx context.Context, raw *RawJob) {
 		return
 	}
 
+	// A ShouldBeUniqueUntilProcessing lock goes once the middleware lets the
+	// job through, or once the middleware is done with it unless it released
+	// the job, as in CallQueuedHandler::dispatchThroughMiddleware.
+	untilProcessing, lockReleased := w.uniqueUntilProcessing(job), false
+	if untilProcessing {
+		next := handler
+		handler = func(ctx context.Context, job *Job) error {
+			w.releaseUniqueLockBeforeProcessing(context.WithoutCancel(ctx), job)
+			lockReleased = true
+			return next(ctx, job)
+		}
+	}
+
 	err = w.runHandler(ctx, job, handler)
 
 	duration := time.Since(start)
+
+	if _, released := errors.AsType[*middleware.ReleaseError](err); untilProcessing && !lockReleased && !released {
+		w.releaseUniqueLockBeforeProcessing(context.WithoutCancel(ctx), job)
+	}
 
 	if err != nil {
 		// Recording the outcome must not be skipped because the worker is
@@ -361,6 +378,9 @@ func (w *Worker) process(ctx context.Context, raw *RawJob) {
 		return
 	}
 
+	if !untilProcessing {
+		w.releaseUniqueLock(context.WithoutCancel(ctx), job)
+	}
 	if deleteErr := job.Delete(); deleteErr != nil {
 		w.logger.Error("failed to delete job", "job", job.DisplayName(), "error", deleteErr)
 	}
@@ -422,6 +442,11 @@ func (w *Worker) handleFailure(ctx context.Context, job *Job, jobErr error, dura
 func (w *Worker) fail(ctx context.Context, job *Job, jobErr error, duration time.Duration) {
 	if err := job.Delete(); err != nil {
 		w.logger.Error("failed to delete failed job", "job", job.DisplayName(), "error", err)
+	}
+
+	// CallQueuedHandler::failed
+	if !w.uniqueUntilProcessing(job) {
+		w.releaseUniqueLock(ctx, job)
 	}
 
 	if logErr := w.failed.Log(ctx, failed.Record{

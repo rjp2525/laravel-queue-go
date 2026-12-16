@@ -143,6 +143,16 @@ store := cache.NewRedisStore(cacheClient, rdb, cfg.RedisPrefix+cfg.CachePrefix)
 store, err := cache.NewDatabaseStore(db, cfg.CachePrefix)
 ```
 
+A worker with the cache also releases the lock of a `ShouldBeUnique` job when it's done with it, using the key Laravel 11+ records in the job. List `ShouldBeUniqueUntilProcessing` classes in `WorkerOptions.UniqueUntilProcessing` and their lock goes before the handler runs:
+
+```go
+worker := mgr.Worker(queue.WorkerOptions{
+    Queue:                 "default",
+    Cache:                 store,
+    UniqueUntilProcessing: []string{`App\Jobs\Reindex`},
+})
+```
+
 ### Handler registration
 
 Handlers are registered by the Laravel FQCN that appears in the job payload's `commandName`:
