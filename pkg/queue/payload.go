@@ -74,17 +74,20 @@ func (p *LaravelPayload) LaravelVersion() LaravelVersion { return p.version }
 
 // UnmarshalJSON tolerates the way Redis' cjson re-encodes payloads when a job
 // is reserved: an empty JSON array comes back as an empty object, so a job
-// pushed with "tags":[] (as Horizon does) is reserved as "tags":{}.
+// pushed with "tags":[] (as Horizon does) is reserved as "tags":{}. It also
+// reads Horizon's "pushedAt", which is a string.
 func (p *LaravelPayload) UnmarshalJSON(data []byte) error {
 	type plain LaravelPayload
 	aux := struct {
 		*plain
-		Tags json.RawMessage `json:"tags"`
+		Tags     json.RawMessage `json:"tags"`
+		PushedAt json.RawMessage `json:"pushedAt"`
 	}{plain: (*plain)(p)}
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
+	p.PushedAt, _ = strconv.ParseFloat(strings.Trim(string(aux.PushedAt), `"`), 64)
 	p.Tags = nil
 	if len(aux.Tags) == 0 || aux.Tags[0] != '[' {
 		return nil // absent, null, or an empty array mangled into {}
