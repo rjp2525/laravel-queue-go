@@ -103,9 +103,9 @@ The Lua scripts match the frameworks', so a Go worker from this package, a Larav
 
 ## Limits
 
-- The frameworks also write `context`, `hidden_context`, `trace`, `chain` and `batch`. This package doesn't read them, but `job.Payload` has them and a release never touches them. If a Laravel worker picks the job up later, the chain and context are still there.
-- A Go handler doesn't continue a chain or update a batch.
+- The frameworks also write `context`, `hidden_context`, `trace` and `batch`. This package doesn't read them, but `job.Payload` has them and a release never touches them.
+- The worker continues chains from both frameworks, and the next job keeps the `context`, `hidden_context` and `group`. A chain that goes on to a batch fails the job with `ErrChain`, since this package doesn't dispatch batches. The worker doesn't update a batch either.
 - Failed jobs aren't written to the app's `failed_jobs` table. Use `Failed`.
 - `Tries` and `Backoff` are per worker, not per job. A job's own `JobOptions` aren't read. There's no per-job timeout either.
 - Laravel 13's PHP queue uses the same `queues:{name}` keys. Don't give a PHP queue and a Laravel Go or Rust queue the same name on the same database.
-- Laravel Go and Laravel Rust write chains differently. Go nests each link as `{"job": {...}}` and Rust writes it flat. A chain one framework dispatches can't be read by the other. Plain jobs work both ways.
+- Laravel Go and Laravel Rust write chains differently. Go nests each link as `{"job": {...}}` and Rust writes it flat. Neither framework can read the other's chains, but this package reads both. It copies the rest of the chain as it found it, so the framework that dispatched the chain can still pick it up.
