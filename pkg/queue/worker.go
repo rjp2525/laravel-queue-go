@@ -314,6 +314,12 @@ func (w *Worker) process(ctx context.Context, raw *RawJob) {
 		return
 	}
 
+	// Like Laravel, a batch that can't be updated makes the job fail this attempt.
+	if err := w.recordBatch(context.WithoutCancel(ctx), job, false); err != nil {
+		w.handleFailure(context.WithoutCancel(ctx), job, err, duration)
+		return
+	}
+
 	if deleteErr := job.Delete(); deleteErr != nil {
 		w.logger.Error("failed to delete job", "job", job.DisplayName(), "error", deleteErr)
 	}
@@ -375,6 +381,10 @@ func (w *Worker) handleFailure(ctx context.Context, job *Job, jobErr error, dura
 func (w *Worker) fail(ctx context.Context, job *Job, jobErr error, duration time.Duration) {
 	if err := job.Delete(); err != nil {
 		w.logger.Error("failed to delete failed job", "job", job.DisplayName(), "error", err)
+	}
+
+	if err := w.recordBatch(ctx, job, true); err != nil {
+		w.logger.Error("failed to record failed job in its batch", "job", job.DisplayName(), "error", err)
 	}
 
 	if logErr := w.failed.Log(ctx, failed.Record{

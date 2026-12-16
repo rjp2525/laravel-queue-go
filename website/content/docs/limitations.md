@@ -27,7 +27,7 @@ Read from the payload, not enforced. Laravel counts exceptions in the applicatio
 
 ### Batches
 
-You can read and update `job_batches` but the worker doesn't do it for you. `then` / `catch` / `finally` callbacks only run in a Laravel worker. See [batches](/docs/batches/).
+Give the worker a `batch.Repository` and it updates `job_batches` like Laravel does. `then` / `catch` / `finally` / `progress` callbacks are PHP closures and only run when a Laravel worker processes the job that triggers them. See [batches](/docs/batches/).
 
 ### Chains
 

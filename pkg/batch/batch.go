@@ -29,16 +29,28 @@ func (b *Batch) HasFailures() bool { return b.FailedJobs > 0 }
 // (Laravel's allowFailures option). It is false when the options cannot be
 // read.
 func (b *Batch) AllowsFailures() bool {
+	allow, _ := b.option("allowFailures").(bool)
+	return allow
+}
+
+// HasCallbacks reports whether the batch has callbacks of the given kind
+// ("then", "catch", "finally", "progress" or "failure"). They are PHP
+// closures that only a Laravel worker can run.
+func (b *Batch) HasCallbacks(kind string) bool {
+	callbacks, _ := b.option(kind).(*phpserialize.Array)
+	return callbacks != nil && callbacks.Len() > 0
+}
+
+func (b *Batch) option(key string) any {
 	decoded, err := phpserialize.Decode(b.Options)
 	if err != nil {
-		return false
+		return nil
 	}
 	options, ok := decoded.(*phpserialize.Array)
 	if !ok {
-		return false
+		return nil
 	}
-	allow, _ := options.ToMap()["allowFailures"].(bool)
-	return allow
+	return options.ToMap()[key]
 }
 
 func (b *Batch) Progress() int {

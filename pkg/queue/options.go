@@ -1,6 +1,10 @@
 package queue
 
-import "time"
+import (
+	"time"
+
+	"github.com/rjp2525/laravel-queue-go/v2/pkg/batch"
+)
 
 type PayloadOption func(*LaravelPayload)
 
@@ -68,6 +72,11 @@ type WorkerOptions struct {
 	// ShouldBeEncrypted. Without it those jobs reach handlers with no data.
 	// It also encrypts the next job of an encrypted job's chain.
 	Encrypter *Encrypter
+
+	// Batches, when set, records the outcome of jobs dispatched with
+	// Bus::batch in job_batches as Laravel's worker does. Batch callbacks
+	// still only run in Laravel.
+	Batches *batch.Repository
 }
 
 type DispatchOptions struct {
