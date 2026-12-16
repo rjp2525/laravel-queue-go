@@ -366,16 +366,23 @@ if batchID := job.BatchID(); batchID != "" {
 ```go
 repo, err := batch.NewRepository(db, "job_batches")
 
-b, err := repo.Find(ctx, job.BatchID())
-if b.Cancelled() {
-    return nil // skip, as Laravel does for jobs of a cancelled batch
-}
-b.AllowsFailures()                                // Laravel's allowFailures option
-repo.DecrementPendingJobs(ctx, b.ID)              // a job of the batch succeeded
-repo.IncrementFailedJobs(ctx, b.ID, job.UUID())   // a job of the batch failed for good
+// The worker records every batched job's outcome as Laravel's worker does.
+worker := mgr.Worker(queue.WorkerOptions{Queue: "default", Batches: repo})
 ```
 
-The worker does not update batches by itself. A batch's `then` / `catch` / `finally` callbacks are serialized PHP closures that only a Laravel worker can run. If a Go worker handles jobs of a Laravel batch, it has to update the counters as above. Callbacks fire only when the job that completes the batch is processed by Laravel.
+With `Batches` set, a job that succeeds decrements `pending_jobs` and the last one sets `finished_at`. A job that fails for good is added to `failed_jobs` and `failed_job_ids`. The first failure cancels the batch unless it allows failures. `repo.RecordSuccessfulJob` and `repo.RecordFailedJob` do the same bookkeeping if you'd rather call them yourself.
+
+Like Laravel, the worker still runs jobs of a cancelled batch. Check it in the handler if the job should skip, as PHP jobs do with `SkipIfBatchCancelled`:
+
+```go
+b, err := repo.Find(ctx, job.BatchID())
+if b.Cancelled() {
+    return nil // still counts as processed
+}
+b.AllowsFailures() // Laravel's allowFailures option
+```
+
+A batch's `then` / `catch` / `finally` / `progress` callbacks are serialized PHP closures that only a Laravel worker can run. They fire only when the job that triggers them is processed by Laravel. When Go updates a batch at a point where Laravel would have run callbacks, the worker logs a warning that names them.
 
 Chained jobs:
 

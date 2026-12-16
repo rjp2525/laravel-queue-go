@@ -194,36 +194,88 @@ func (r *Repository) DecrementPendingJobs(ctx context.Context, id string) (*Batc
 // adds jobID to failed_job_ids. Like Laravel, it does this in a transaction
 // that locks the batch row, so concurrent failures do not overwrite each
 // other's ids, and a job id is only listed once.
-func (r *Repository) IncrementFailedJobs(ctx context.Context, id string, jobID string) (err error) {
+func (r *Repository) IncrementFailedJobs(ctx context.Context, id string, jobID string) error {
+	_, err := r.incrementFailed(ctx, id, jobID)
+	return err
+}
+
+func (r *Repository) incrementFailed(ctx context.Context, id, jobID string) (*Batch, error) {
+	return r.updateLocked(ctx, id, "increment_failed", "failed_jobs = failed_jobs + 1", func(b *Batch) {
+		b.FailedJobs++
+		if !slices.Contains(b.FailedJobIDs, jobID) {
+			b.FailedJobIDs = append(b.FailedJobIDs, jobID)
+		}
+	})
+}
+
+// RecordSuccessfulJob does the bookkeeping of Laravel's
+// Batch::recordSuccessfulJob. It decrements pending_jobs, drops jobID from
+// failed_job_ids (a retried job that failed before) and marks the batch
+// finished when no job is left pending. It doesn't run callbacks.
+func (r *Repository) RecordSuccessfulJob(ctx context.Context, id, jobID string) (*Batch, error) {
+	b, err := r.updateLocked(ctx, id, "record_successful", "pending_jobs = pending_jobs - 1", func(b *Batch) {
+		b.PendingJobs--
+		b.FailedJobIDs = slices.DeleteFunc(b.FailedJobIDs, func(s string) bool { return s == jobID })
+	})
+	if err != nil || b.PendingJobs != 0 {
+		return b, err
+	}
+	now := time.Now().Unix()
+	query := `UPDATE ` + r.table + ` SET finished_at = ? WHERE id = ?`
+	if _, err := r.db.ExecContext(ctx, r.q(query), now, id); err != nil {
+		return nil, fmt.Errorf("batch: record_successful %s: %w", id, err)
+	}
+	b.FinishedAt = new(time.Unix(now, 0))
+	return b, nil
+}
+
+// RecordFailedJob does the bookkeeping of Laravel's Batch::recordFailedJob.
+// It records the failure as IncrementFailedJobs does and cancels the batch
+// on its first failure unless the batch allows failures. It doesn't run
+// callbacks.
+func (r *Repository) RecordFailedJob(ctx context.Context, id, jobID string) (*Batch, error) {
+	b, err := r.incrementFailed(ctx, id, jobID)
+	if err != nil || b.FailedJobs != 1 || b.AllowsFailures() {
+		return b, err
+	}
+	if err := r.Cancel(ctx, id); err != nil {
+		return nil, err
+	}
+	return r.Find(ctx, id)
+}
+
+// updateLocked runs set on the batch row in a transaction that locks it, as
+// Laravel's updateAtomicValues does. change applies the same update to the
+// locked row, whose failed_job_ids are written back.
+func (r *Repository) updateLocked(ctx context.Context, id, op, set string, change func(*Batch)) (b *Batch, err error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("batch: increment_failed %s: %w", id, err)
+		return nil, fmt.Errorf("batch: %s %s: %w", op, id, err)
 	}
 	defer func() {
 		if err != nil {
-			err = errors.Join(fmt.Errorf("batch: increment_failed %s: %w", id, err), ignoreTxDone(tx.Rollback()))
+			err = errors.Join(fmt.Errorf("batch: %s %s: %w", op, id, err), ignoreTxDone(tx.Rollback()))
 		}
 	}()
 
-	b, err := r.find(ctx, tx, id, r.dialect.LockForUpdate())
+	b, err = r.find(ctx, tx, id, r.dialect.LockForUpdate())
 	if err != nil {
-		return err
+		return nil, err
+	}
+	change(b)
+	failedJSON, err := json.Marshal(b.FailedJobIDs)
+	if err != nil {
+		return nil, err
+	}
+	if b.FailedJobIDs == nil {
+		failedJSON = []byte("[]")
 	}
 
-	ids := b.FailedJobIDs
-	if !slices.Contains(ids, jobID) {
-		ids = append(ids, jobID)
-	}
-	failedJSON, err := json.Marshal(ids)
-	if err != nil {
-		return err
-	}
-
-	query := `UPDATE ` + r.table + ` SET failed_jobs = failed_jobs + 1, failed_job_ids = ? WHERE id = ?`
+	query := `UPDATE ` + r.table + ` SET ` + set + `, failed_job_ids = ? WHERE id = ?`
 	if _, err = tx.ExecContext(ctx, r.q(query), string(failedJSON), id); err != nil {
-		return err
+		return nil, err
 	}
-	return tx.Commit()
+	return b, tx.Commit()
 }
 
 func ignoreTxDone(err error) error {
